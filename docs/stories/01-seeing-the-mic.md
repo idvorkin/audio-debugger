@@ -64,6 +64,10 @@ spot hum or hiss.
   - Given the last 20 s were a steady room and no speech
   - When I look at the noise readout
   - Then the separation says "no speech heard", not POOR
+- Scenario: No reading yet, in the logs (ad-e8i)
+  - Given the mic sends only digital zeros, so there is no floor or speech level
+  - When the level log and the selftest's noise readout print
+  - Then both print "—" for floor, speech and separation, never 0.0 or -200.0
 - Scenario: What do these mean
   - Given the noise readout is on screen
   - When I press H

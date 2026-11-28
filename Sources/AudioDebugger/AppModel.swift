@@ -370,7 +370,7 @@ final class AppModel {
                     "pitch": pitchHz, "clips": clips, "captured": snap.captured,
                 ])
             Log.level.info(
-                "\(self.mic?.name ?? "-", privacy: .public) rms \(self.rmsDB, format: .fixed(precision: 1), privacy: .public) peak \(self.peakDB, format: .fixed(precision: 1), privacy: .public) floor \(self.noiseFloorDB ?? 0, format: .fixed(precision: 1), privacy: .public) speech \(self.levels?.speechDB ?? 0, format: .fixed(precision: 1), privacy: .public) separation \(self.levels?.separationDB ?? 0, format: .fixed(precision: 1), privacy: .public) pitch \(noteName(self.pitchHz), privacy: .public) clips \(self.clips, privacy: .public) captured \(snap.captured, privacy: .public)"
+                "\(self.mic?.name ?? "-", privacy: .public) rms \(self.rmsDB, format: .fixed(precision: 1), privacy: .public) peak \(self.peakDB, format: .fixed(precision: 1), privacy: .public) floor \(dbReading(self.noiseFloorDB), privacy: .public) speech \(dbReading(self.levels?.speechDB), privacy: .public) separation \(dbReading(self.levels?.separationDB), privacy: .public) pitch \(noteName(self.pitchHz), privacy: .public) clips \(self.clips, privacy: .public) captured \(snap.captured, privacy: .public)"
             )
         }
     }

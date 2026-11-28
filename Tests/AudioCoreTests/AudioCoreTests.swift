@@ -102,6 +102,14 @@ private func noise(_ count: Int, amplitude: Float, seed: UInt64 = 1) -> [Float] 
     #expect(try json(-0.04, 1) == #"{"v":0}"#)
 }
 
+@Test func noReadingPrintsADashNotANumber() {
+    #expect(dbReading(nil) == "—")
+    #expect(dbReading(-.infinity) == "—")
+    #expect(dbReading(-61.66) == "-61.7")
+    #expect(dbReading(-0.01) == "0.0")
+    #expect(dbReading(45.5) == "45.5")
+}
+
 @Test func noteNames() {
     #expect(noteName(440) == "A4 +0¢")
     #expect(noteName(261.63) == "C4 +0¢")

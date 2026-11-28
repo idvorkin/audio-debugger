@@ -37,3 +37,11 @@ public func noteName(_ freq: Float) -> String {
     let octave = Int((Double(n) / 12).rounded(.down)) - 1
     return "\(names[((n % 12) + 12) % 12])\(octave) \(cents >= 0 ? "+" : "")\(cents)¢"
 }
+
+/// A level for the logs, in tenths of a dB ("-61.7"); "—" when there is no reading yet (ad-e8i), never a stand-in
+/// number such as 0.0 or -200.0 that reads as a measurement.
+public func dbReading(_ db: Float?) -> String {
+    guard let db, db.isFinite else { return "—" }
+    let tenths = (db * 10).rounded() / 10
+    return String(format: "%.1f", tenths == 0 ? 0 : tenths)  // no "-0.0"
+}
