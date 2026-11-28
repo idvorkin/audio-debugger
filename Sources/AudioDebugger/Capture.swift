@@ -103,7 +103,8 @@ final class Capture: @unchecked Sendable {
         buffers.withLock { ($0.ring.last(Int(seconds * $0.rate)), $0.rate, $0.newest) }
     }
 
-    /// The newest scope window (zero-padded while young), the clip count and how much has been captured.
+    /// `scopeSamples` counts samples in the current scope window before zero padding. `captured` counts samples
+    /// written to the replay ring, which can carry over when a mic reopens.
     func snapshot() -> (scope: [Float], scopeSamples: Int, clips: Int, captured: Int) {
         buffers.withLock { b in
             let s = b.scope.last(scopeSize)

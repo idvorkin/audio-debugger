@@ -38,8 +38,8 @@ Noise readout and H: in progress (9680129; host tests run on Linux, the Mac app 
 on the Mac, 2026-11-24: just test, lint, and the selftest on the OBSBOT mic logged the readout, floor -70, speech
 -67, "no speech heard" in a quiet room; the band moving as someone talks and stops, and H opening, owed to a run).
 No reading prints "—" in the logs (ad-e8i): 8e7225e, host test `noReadingPrintsADashNotANumber`; selftest
-2026-11-28: the level log before the first buffer read `floor — speech — separation —`. Live verification of
-the startup and disconnect follow-up to 3d28f06 is pending.
+2026-11-28: the level log before the first buffer read `floor — speech — separation —`. The follow-up in
+21b46eb has host coverage for decimal formatting. Its startup and disconnect logging still awaits live verification.
 
 **Use Case**: As Igor, I want to see my mic's level, noise and tone at a glance, so that I can set the gain and
 spot hum or hiss.
@@ -67,15 +67,21 @@ spot hum or hiss.
   - Given the last 20 s were a steady room and no speech
   - When I look at the noise readout
   - Then the separation says "no speech heard", not POOR
-- Scenario: No reading yet, in the logs (ad-e8i)
-  - Given the mic sends only digital zeros, so there is no floor or speech level
+- Scenario: A newly opened mic sends only digital zeros (ad-e8i)
+  - Given a newly opened mic has sent only digital zeros
   - When the level log and the selftest's noise readout print
-  - Then both print "—" for floor, speech and separation, never 0.0 or -200.0
+  - Then both print "—" for floor, speech and separation
 - Scenario: No current mic samples, in the logs (ad-e8i)
-  - Given the mic has sent no samples since opening or the mic has stopped
+  - Given the first mic buffer has yet to arrive or capture has closed after a disconnect
   - When the level logs print
-  - Then the live text log prints "—" for RMS, peak, floor, speech and separation and the session log records nulls
+  - Then the live text log prints "—" for RMS, peak, floor, speech and separation
+  - And the session log's `level` event records `null` for those fields
   - And the selftest's noise readout prints "—" for floor, speech and separation
+- Scenario: Measured levels in the logs (ad-e8i)
+  - Given the mic has supplied enough audio to compute the noise summary
+  - When the level logs print
+  - Then the live text log prints RMS, peak, floor, speech and separation to one decimal place
+  - And the selftest prints floor and speech to one decimal place and names the separation band
 - Scenario: What do these mean
   - Given the noise readout is on screen
   - When I press H
