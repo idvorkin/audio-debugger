@@ -104,10 +104,10 @@ final class Capture: @unchecked Sendable {
     }
 
     /// The newest scope window (zero-padded while young), the clip count and how much has been captured.
-    func snapshot() -> (scope: [Float], clips: Int, captured: Int) {
+    func snapshot() -> (scope: [Float], scopeSamples: Int, clips: Int, captured: Int) {
         buffers.withLock { b in
             let s = b.scope.last(scopeSize)
-            return ([Float](repeating: 0, count: scopeSize - s.count) + s, b.clips, b.ring.total)
+            return ([Float](repeating: 0, count: scopeSize - s.count) + s, s.count, b.clips, b.ring.total)
         }
     }
 

@@ -52,9 +52,8 @@ final class AppModel {
     private(set) var rmsDB: Float = -200
     private(set) var peakDB: Float = -200
     private(set) var heldPeakDB: Float = -120
-    private(set) var noiseFloorDB: Float?
     /// Floor, speech level and their separation over the last 20 s (AudioCore/NoiseMetrics.swift).
-    private(set) var levels: LevelSummary?
+    var levels: LevelSummary? { floor.summary }
     private(set) var dominantHz: Float = 0
     private(set) var pitchHz: Float = 0
     private(set) var clips = 0
@@ -286,6 +285,7 @@ final class AppModel {
             case .failedWhileOpening:
                 Log.mic.info("capture failed while another mic opens; that open goes on")
             case .failedTooSoon(let wait):
+                setOpened(nil)
                 Log.mic.error("capture failed within 2 s of a reopen; retrying in \(wait, privacy: .public) s")
             case .reopening:
                 Log.mic.info("capture failed; reopening the mic")
@@ -295,6 +295,7 @@ final class AppModel {
 
     private func setOpened(_ o: (mic: Mic, rate: Double)?) {
         opened = o
+        if o == nil { floor = NoiseFloor() }
         refreshInput()
     }
 
@@ -334,15 +335,14 @@ final class AppModel {
         guard onScreen else { return }
         let snap = capture.snapshot()
         let window = snap.scope
+        let liveSamples = opened == nil ? 0 : snap.scopeSamples
         waveform = Array(window.suffix(2048))
-        let recent = window.suffix(2048)
+        let recent = window.suffix(min(2048, liveSamples))
         rmsDB = decibels(rms(recent))
         peakDB = decibels(peak(recent))
         heldPeakDB = max(heldPeakDB - 0.3, peakDB)
         // Not until the scope window is real audio: its zero padding is not the room.
-        if snap.captured >= scopeSize { floor.update(rmsDB: rmsDB) }
-        noiseFloorDB = floor.db
-        levels = floor.summary
+        if liveSamples == scopeSize { floor.update(rmsDB: rmsDB) }
         clips = snap.clips
 
         let db = analyzer.decibelSpectrum(window)
@@ -362,15 +362,19 @@ final class AppModel {
 
         if Date().timeIntervalSince(lastLevelLog) >= 1 {
             lastLevelLog = Date()
+            let rmsReading = liveSamples > 0 ? rmsDB : nil
+            let peakReading = liveSamples > 0 ? peakDB : nil
+            let levels = self.levels
             SessionLog.shared.event(
                 "level",
                 [
-                    "mic": mic?.name as Any, "rms": rmsDB, "peak": peakDB, "floor": noiseFloorDB as Any,
+                    "mic": mic?.name as Any, "rms": rmsReading as Any, "peak": peakReading as Any,
+                    "floor": levels?.floorDB as Any,
                     "speech": levels?.speechDB as Any, "separation": levels?.separationDB as Any,
                     "pitch": pitchHz, "clips": clips, "captured": snap.captured,
                 ])
             Log.level.info(
-                "\(self.mic?.name ?? "-", privacy: .public) rms \(self.rmsDB, format: .fixed(precision: 1), privacy: .public) peak \(self.peakDB, format: .fixed(precision: 1), privacy: .public) floor \(dbReading(self.noiseFloorDB), privacy: .public) speech \(dbReading(self.levels?.speechDB), privacy: .public) separation \(dbReading(self.levels?.separationDB), privacy: .public) pitch \(noteName(self.pitchHz), privacy: .public) clips \(self.clips, privacy: .public) captured \(snap.captured, privacy: .public)"
+                "\(self.mic?.name ?? "-", privacy: .public) rms \(dbReading(rmsReading), privacy: .public) peak \(dbReading(peakReading), privacy: .public) floor \(dbReading(levels?.floorDB), privacy: .public) speech \(dbReading(levels?.speechDB), privacy: .public) separation \(dbReading(levels?.separationDB), privacy: .public) pitch \(noteName(self.pitchHz), privacy: .public) clips \(self.clips, privacy: .public) captured \(snap.captured, privacy: .public)"
             )
         }
     }

@@ -106,7 +106,8 @@ private func noise(_ count: Int, amplitude: Float, seed: UInt64 = 1) -> [Float] 
     #expect(dbReading(nil) == "—")
     #expect(dbReading(-.infinity) == "—")
     #expect(dbReading(-61.66) == "-61.7")
-    #expect(dbReading(-0.01) == "0.0")
+    #expect(dbReading(-61.55) == "-61.5")
+    #expect(dbReading(0) == "0.0")
     #expect(dbReading(45.5) == "45.5")
 }
 

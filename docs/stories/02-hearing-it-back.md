@@ -121,7 +121,7 @@ later, or hand the clip to another tool.
   - Then the share menu offers the set's folder, else the sample's two files; ⌘R shows them in Finder
 
 **Notes**: The folder is `SessionLog.root` (`~/Library/Application Support/AudioDebugger/` on the Mac, the app's
-Documents on iOS; `selftest/` inside it for scripted runs). Sample and capture-set folders are named in local time,
+Documents on iOS; `selftest/` inside it for scripted runs). Sample folders are named in local time,
 the clock Igor read when he pressed S; BugKit names `bugs/` folders in UTC, so a report and a sample taken together
 differ by the time zone's offset (ad-d73). On iOS the folder is not yet visible in the Files app, so
 Share is the way off the phone. Nothing is uploaded: sharing happens only when Igor asks, through the system's own

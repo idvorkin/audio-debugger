@@ -42,6 +42,5 @@ public func noteName(_ freq: Float) -> String {
 /// number such as 0.0 or -200.0 that reads as a measurement.
 public func dbReading(_ db: Float?) -> String {
     guard let db, db.isFinite else { return "—" }
-    let tenths = (db * 10).rounded() / 10
-    return String(format: "%.1f", tenths == 0 ? 0 : tenths)  // no "-0.0"
+    return String(format: "%.1f", db)
 }
