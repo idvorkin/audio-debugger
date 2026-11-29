@@ -91,7 +91,7 @@ enum SelfTest {
             )
             let levels = model.levels
             Log.selftest.info(
-                "noise readout: floor \(levels?.floorDB ?? -200, format: .fixed(precision: 1), privacy: .public) speech \(levels?.speechDB ?? -200, format: .fixed(precision: 1), privacy: .public) separation \(levels?.separation.rawValue ?? "none", privacy: .public)"
+                "noise readout: floor \(dbReading(levels?.floorDB), privacy: .public) speech \(dbReading(levels?.speechDB), privacy: .public) separation \(levels?.separation.rawValue ?? "—", privacy: .public)"
             )
             model.saveSample()
             await wait(1.5)
