@@ -100,6 +100,7 @@ extension AppModel {
             #if os(macOS)
             case "m": captureSet(shift ? .inTurn : .together)  // stories 017/018
             case "o": nextOutput()  // story 020
+            case "w": loadRecentWispr()  // story 022
             #endif
             default: return false
             }

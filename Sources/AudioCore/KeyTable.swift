@@ -32,6 +32,8 @@ public enum KeyTable {
         KeyHelpEntry("O", "Mac: replay on the next output (system default, then each speaker or headphone)"),
         KeyHelpEntry("⇥", "Capture set: back to the row played before, at the same place (A/B)"),
         KeyHelpEntry("⌘O / ⌘R", "Mac: open a capture set / reveal the open set, else the last sample, in Finder"),
+        KeyHelpEntry(
+            "W or ⇧⌘O", "Mac: load the last 9 Wispr Flow dictations to hear and compare, newest first (1–9 play one)"),
         KeyHelpEntry("⇧⌘S", "Share the open capture set, else the last sample (AirDrop, Messages, Mail, Files…)"),
         KeyHelpEntry(
             "H", "Open the noise explainer (what floor, speech and separation mean)", [.init("h", "Noise Explainer")]),

@@ -119,3 +119,41 @@ when I mean to, and never by accident.
   - Given the picker is up
   - When I press Esc
   - Then the picker closes and no mic is opened
+
+## 022 — Hear what Wispr Flow captured
+
+**Summary**: W (or ⇧⌘O, File › Load Recent Wispr Flow) loads the last 9 Wispr Flow dictations that still have their
+audio into the compare viewer, newest first: each row's local time, app, length, score and the numbers behind it, and
+what Wispr Flow heard; waveforms each from its start and overlaid spectra. 1–9 play one raw, from its start; ⇥ goes
+back to the one before; Esc closes. Wispr Flow's database (`~/Library/Application Support/Wispr Flow/flow.sqlite`,
+`History`) is opened read-only and closed at once; nothing is written. Wispr Flow not installed, or no dictation with
+audio, says so in red.
+**Status**: Planned.
+**Why**: "Load recent Wispr Flow": to hear what Wispr Flow actually captured, as its dictations have background noise
+and booms (Igor, 2026-11-30).
+
+**Use Case**: As Igor, I want my recent Wispr Flow dictations in the viewer, so that I can hear and see the noise and
+booms Wispr Flow was given, and judge the mic and room it heard.
+
+**Acceptance Criteria**
+
+- Scenario: Load the recent dictations
+  - Given Wispr Flow has dictations with audio
+  - When I press W
+  - Then the viewer shows the newest 9, newest first, each with its time, app, length, score and transcript
+- Scenario: Hear one
+  - Given the dictations are open
+  - When I press 2
+  - Then the second dictation plays raw from its start in the replay panel
+- Scenario: Not ranked
+  - Given an older dictation scores better than a newer one
+  - When the dictations open
+  - Then they stay newest first
+- Scenario: No Wispr Flow
+  - Given Wispr Flow's database is not on this Mac, or none of its dictations has audio
+  - When I press W
+  - Then a red line says why, and the panels stay as they were
+- Scenario: Wispr Flow undisturbed
+  - Given Wispr Flow is running
+  - When I press W
+  - Then its database is only read, and Wispr Flow carries on dictating
