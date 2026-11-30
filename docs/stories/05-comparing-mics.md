@@ -128,7 +128,9 @@ what Wispr Flow heard; waveforms each from its start and overlaid spectra. 1–9
 back to the one before; Esc closes. Wispr Flow's database (`~/Library/Application Support/Wispr Flow/flow.sqlite`,
 `History`) is opened read-only and closed at once; nothing is written. Wispr Flow not installed, or no dictation with
 audio, says so in red.
-**Status**: Planned.
+**Status**: Built in a85eacf. Host test: rows stay newest first (not ranked), scored at 16 kHz, with transcript; a bad
+blob says why. Selftest on the real database: 9 dictations (1.5–35 s, scores 60–85) loaded, 2 then 1 played muted
+from the start, Esc Esc closed; `just ios-build` passes. Hearing the booms: to verify by Igor (run).
 **Why**: "Load recent Wispr Flow": to hear what Wispr Flow actually captured, as its dictations have background noise
 and booms (Igor, 2026-11-30).
 
