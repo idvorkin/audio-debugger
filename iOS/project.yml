@@ -39,6 +39,13 @@ targets:
             "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/whats-new.json" --repo "$SRCROOT/.." \
             --base-url "https://github.com/idvorkin/audio-debugger/blob/main/docs/stories/" >/dev/null || true
         basedOnDependencyAnalysis: false
+    postBuildScripts:
+      # The commit count as the build number, so a newer build from /builds replaces the installed one (the
+      # placeholder "1" made iOS call it installed and do nothing, 2026-12-01). Runs before signing.
+      - name: Stamp the build number
+        script: '"$SRCROOT/../scripts/stamp-build-number.sh" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"'
+        basedOnDependencyAnalysis: false
+        showEnvVars: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.idvorkin.audiodebugger

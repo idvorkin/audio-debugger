@@ -115,3 +115,25 @@ check)
   - Given the Mac app is open
   - When I look at the Dock
   - Then it shows the same icon
+
+## 023 — Every build says which build it is
+
+**Summary**: Every iOS build carries the commit count as its build number, so the version reads like "1.0 (85)"
+rather than "1.0 (1)", a later commit always has a bigger number, and About and the build check tell builds apart.
+**Status**: Implemented on build-number-stamp; verified by `just ios-build` (the built app read 85, the commit count)
+and `scripts/test-build-numbers.sh` in `just test`; whether it also
+lets an over-the-air install from /builds replace the phone's build is not established (the one OTA that applied on
+2026-12-01, Context Grabber's 1 to 4245, ran under a manifest whose bundle-version was the short version)
+**Why**: 2026-12-01: Igor's iPhone and /builds both showed Audio Debugger 1.0 (1), so no build could be told from
+another, and an over-the-air Install from /builds left the phone's build in place (Context Grabber #1585 hit the same).
+
+**Use Case**: As Igor, I want every build to say which build it is, so that I can tell whether my phone runs the
+newest.
+
+**Acceptance Criteria**
+
+- Scenario: Any build
+  - Given `just iphone`, Xcode or a simulator build
+  - When it is built
+  - Then its build number (CFBundleVersion) is the commit count, not 1; an explicit build number passed to
+    xcodebuild wins, and a shallow clone keeps 1 and says why
