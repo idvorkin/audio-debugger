@@ -120,7 +120,9 @@ check)
 
 **Summary**: iOS builds use the commit count by default, so About shows versions like "1.0 (85)" and Igor can
 tell builds apart.
-**Status**: Implemented in the build-number-stamp branch with BugKit's stamp script; full app simulator check pending.
+**Status**: Verified on `24c0f6d` with full app simulator builds. The built Info.plist showed `91` by default
+(the commit count), `777` with an explicit override, and `91` after removing the override. Phone builds, archives,
+and the missing-plist and uncountable-history cases still await verification.
 The effect on over-the-air replacement from /builds is unknown.
 **Why**: 2026-12-01: Igor's iPhone and /builds both showed Audio Debugger 1.0 (1), so no build could be told from
 another, and an over-the-air Install from /builds left the phone's build in place (Context Grabber #1585 hit the same).
@@ -136,9 +138,19 @@ newest.
   - Then its build number (CFBundleVersion) is the commit count
 - Scenario: Explicit build number
   - Given a build number passed to `xcodebuild`
-  - When it builds
+  - When it produces a valid built Info.plist
   - Then its build number is the supplied value (1 counts as no override)
 - Scenario: Stamping is impossible
-  - Given a shallow clone or a missing built Info.plist, and no build number override
+  - Given the commits cannot be counted and no build number override is set
+  - And `STAMP_BUILD_NUMBER_OPTIONAL` is unset or has a value other than `1`
   - When it builds
   - Then the build fails with an error
+- Scenario: Optional stamping
+  - Given the commits cannot be counted and no build number override is set
+  - And `STAMP_BUILD_NUMBER_OPTIONAL=1` is set
+  - When it builds
+  - Then the build keeps `CFBundleVersion` at `1` and emits a warning
+- Scenario: Missing built Info.plist
+  - Given the built Info.plist is missing
+  - When it builds
+  - Then the build fails with an error, even with a build number override or the stamping opt-out
