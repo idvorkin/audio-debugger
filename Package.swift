@@ -14,8 +14,10 @@ let package = Package(
     targets: [
         // Platform-free maths: levels, FFT spectrum, pitch, the replay ring, noise reduction, voice boost, the
         // playback transport. Host tests.
-        .target(name: "AudioCore"),
-        .testTarget(name: "AudioCoreTests", dependencies: ["AudioCore"]),
+        // BugKit for its key table (`KeyTable`).
+        .target(name: "AudioCore", dependencies: [.product(name: "BugKit", package: "bug-kit")]),
+        .testTarget(
+            name: "AudioCoreTests", dependencies: ["AudioCore", .product(name: "BugKit", package: "bug-kit")]),
         // The app: Core Audio mics, AVAudioEngine capture and playback, views. `just app` wraps it into a bundle.
         // Swift 5 mode: AVFoundation's render and tap callbacks are not Sendable-annotated.
         .executableTarget(
