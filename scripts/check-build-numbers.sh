@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # check-build-numbers.sh <.app or .ipa> [expected]: every bundle inside (the app and any extension) has
 # the same CFBundleVersion, and it isn't the placeholder "1" (or equals [expected] when given). Prints each bundle and
-# exits 1 on a mismatch. An install with mismatched bundle versions fails; a build stuck at "1" can't replace another.
+# exits 1 on a mismatch.
 set -uo pipefail
 src=${1:?an .app or .ipa}
 want=${2:-}
@@ -25,6 +25,9 @@ first=${versions[0]}
 for v in "${versions[@]}"; do
   [ "$v" = "$first" ] || { echo "check-build-numbers: bundles disagree ($first vs $v)" >&2; exit 1; }
 done
-[ "$first" != 1 ] || { echo "check-build-numbers: still the placeholder build number 1" >&2; exit 1; }
-[ -z "$want" ] || [ "$first" = "$want" ] || { echo "check-build-numbers: $first, expected $want" >&2; exit 1; }
+if [ -n "$want" ]; then
+  [ "$first" = "$want" ] || { echo "check-build-numbers: $first, expected $want" >&2; exit 1; }
+else
+  [ "$first" != 1 ] || { echo "check-build-numbers: still the placeholder build number 1" >&2; exit 1; }
+fi
 echo "check-build-numbers: all ${#versions[@]} bundles are $first"

@@ -118,12 +118,10 @@ check)
 
 ## 023 — Every build says which build it is
 
-**Summary**: Every iOS build carries the commit count as its build number, so the version reads like "1.0 (85)"
-rather than "1.0 (1)", a later commit always has a bigger number, and About and the build check tell builds apart.
-**Status**: Implemented on build-number-stamp; verified by `just ios-build` (the built app read 85, the commit count)
-and `scripts/test-build-numbers.sh` in `just test`; whether it also
-lets an over-the-air install from /builds replace the phone's build is not established (the one OTA that applied on
-2026-12-01, Context Grabber's 1 to 4245, ran under a manifest whose bundle-version was the short version)
+**Summary**: iOS builds use the commit count by default, so About shows versions like "1.0 (85)" and Igor can
+tell builds apart.
+**Status**: Implemented on build-number-stamp (cf7fc70). The host fixtures cover stamping, overrides, and
+fallbacks. The effect on over-the-air replacement from /builds is unknown.
 **Why**: 2026-12-01: Igor's iPhone and /builds both showed Audio Debugger 1.0 (1), so no build could be told from
 another, and an over-the-air Install from /builds left the phone's build in place (Context Grabber #1585 hit the same).
 
@@ -132,8 +130,15 @@ newest.
 
 **Acceptance Criteria**
 
-- Scenario: Any build
+- Scenario: Default build number
   - Given `just iphone`, Xcode or a simulator build
-  - When it is built
-  - Then its build number (CFBundleVersion) is the commit count, not 1; an explicit build number passed to
-    xcodebuild wins, and a shallow clone keeps 1 and says why
+  - When it builds from a full checkout without a build number override
+  - Then its build number (CFBundleVersion) is the commit count
+- Scenario: Explicit build number
+  - Given a build number passed to `xcodebuild`
+  - When it builds
+  - Then its build number is the supplied value, including 1
+- Scenario: Stamping is unavailable
+  - Given a shallow clone or a missing built Info.plist
+  - When the stamp phase runs without a build number override
+  - Then it logs the reason and succeeds, leaving any existing default build number at 1

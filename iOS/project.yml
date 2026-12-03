@@ -40,8 +40,6 @@ targets:
             --base-url "https://github.com/idvorkin/audio-debugger/blob/main/docs/stories/" >/dev/null || true
         basedOnDependencyAnalysis: false
     postBuildScripts:
-      # The commit count as the build number, so a newer build from /builds replaces the installed one (the
-      # placeholder "1" made iOS call it installed and do nothing, 2026-12-01). Runs before signing.
       - name: Stamp the build number
         script: '"$SRCROOT/../scripts/stamp-build-number.sh" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"'
         basedOnDependencyAnalysis: false
@@ -67,6 +65,7 @@ targets:
       path: Info.plist
       properties:
         CFBundleDisplayName: Audio Debugger
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION:default=1)
         # BugKit's About; the justfile passes BUGKIT_COMMIT (the full commit, "-dirty" too) on every build.
         BugKitCommit: $(BUGKIT_COMMIT)
         BugKitRepositoryURL: https://github.com/idvorkin/audio-debugger
