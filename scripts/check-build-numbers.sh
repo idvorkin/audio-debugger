@@ -5,22 +5,30 @@
 set -uo pipefail
 src=${1:?an .app or .ipa}
 want=${2:-}
-tmp=
 if [ "${src##*.}" = ipa ]; then
-  tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT
+  tmp=$(mktemp -d) || exit 2
+  trap 'rm -rf "$tmp"' EXIT
   unzip -q -o "$src" -d "$tmp" || { echo "check-build-numbers: can't unzip $src" >&2; exit 2; }
   src=$(find "$tmp/Payload" -maxdepth 1 -name '*.app' | head -1)
 fi
 [ -d "$src" ] || { echo "check-build-numbers: no app at $src" >&2; exit 2; }
+bundles=$(find "$src" -type d \( -name Frameworks -o -name '*.bundle' \) -prune -o \
+  -type d \( -name '*.app' -o -name '*.appex' \) -print) || exit 2
+[ -n "$bundles" ] || { echo "check-build-numbers: no bundles in $src" >&2; exit 2; }
 versions=()
-while IFS= read -r plist; do
-  case "$plist" in */Frameworks/*|*.bundle/*) continue ;; esac
-  id=$(plutil -extract CFBundleIdentifier raw "$plist" 2>/dev/null) || continue
-  v=$(plutil -extract CFBundleVersion raw "$plist" 2>/dev/null) || continue
+while IFS= read -r bundle; do
+  plist="$bundle/Info.plist"
+  id=$(plutil -extract CFBundleIdentifier raw -expect string "$plist" 2>/dev/null) && [ -n "$id" ] || {
+    echo "check-build-numbers: no readable CFBundleIdentifier in $plist" >&2
+    exit 2
+  }
+  v=$(plutil -extract CFBundleVersion raw -expect string "$plist" 2>/dev/null) && [ -n "$v" ] || {
+    echo "check-build-numbers: no readable CFBundleVersion in $plist" >&2
+    exit 2
+  }
   echo "$id $v"
   versions+=("$v")
-done < <(find "$src" -name Info.plist -not -path '*/Frameworks/*')
-[ ${#versions[@]} -gt 0 ] || { echo "check-build-numbers: no bundles in $src" >&2; exit 2; }
+done <<< "$bundles"
 first=${versions[0]}
 for v in "${versions[@]}"; do
   [ "$v" = "$first" ] || { echo "check-build-numbers: bundles disagree ($first vs $v)" >&2; exit 1; }

@@ -41,7 +41,9 @@ targets:
         basedOnDependencyAnalysis: false
     postBuildScripts:
       - name: Stamp the build number
-        script: '"$SRCROOT/../scripts/stamp-build-number.sh" "$TARGET_BUILD_DIR/$INFOPLIST_PATH"'
+        script: '"$SRCROOT/../scripts/stamp-build-number.sh" "$SCRIPT_INPUT_FILE_0"'
+        inputFiles:
+          - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         basedOnDependencyAnalysis: false
         showEnvVars: false
     settings:

@@ -120,8 +120,9 @@ check)
 
 **Summary**: iOS builds use the commit count by default, so About shows versions like "1.0 (85)" and Igor can
 tell builds apart.
-**Status**: Implemented on build-number-stamp (cf7fc70). The host fixtures cover stamping, overrides, and
-fallbacks. The effect on over-the-air replacement from /builds is unknown.
+**Status**: The build-number-stamp branch wires the override in b1348ec. Host fixtures and a minimal Xcode
+simulator target cover stamping, overrides, and fallbacks. Full app simulator verification is pending.
+The effect on over-the-air replacement from /builds is unknown.
 **Why**: 2026-12-01: Igor's iPhone and /builds both showed Audio Debugger 1.0 (1), so no build could be told from
 another, and an over-the-air Install from /builds left the phone's build in place (Context Grabber #1585 hit the same).
 
@@ -141,4 +142,4 @@ newest.
 - Scenario: Stamping is unavailable
   - Given a shallow clone or a missing built Info.plist
   - When the stamp phase runs without a build number override
-  - Then it logs the reason and succeeds, leaving any existing default build number at 1
+  - Then it logs the reason and succeeds, using build number 1 if the plist exists

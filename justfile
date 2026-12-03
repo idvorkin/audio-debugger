@@ -17,7 +17,7 @@ test:
     # pipefail: a failing suite must fail the recipe instead of hiding behind tail's exit 0.
     set -uo pipefail
     # The iOS build stamps the commit count as its build number (stamp-build-number.sh), checked on fixtures.
-    /bin/bash scripts/test-build-numbers.sh >/dev/null || { /bin/bash scripts/test-build-numbers.sh; exit 1; }
+    /bin/bash scripts/test-build-numbers.sh || exit 1
     swift test -Xswiftc -load-plugin-library -Xswiftc "{{testing_macros}}" 2>&1 | grep -E "error:|✘|Test run" | tail -20
 
 swift_files := "Sources Tests iOS scripts Package.swift"

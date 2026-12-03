@@ -6,15 +6,15 @@ set -uo pipefail
 plist=${1:?the built Info.plist}
 repo=${2:-${SRCROOT:-.}/..}
 [ -f "$plist" ] || { echo "stamp-build-number: no Info.plist at $plist; left as built"; exit 0; }
+[ -z "${CURRENT_PROJECT_VERSION:-}" ] || exit 0
 buddy=/usr/libexec/PlistBuddy
 
-if [ -z "${CURRENT_PROJECT_VERSION:-}" ]; then
-  if [ "$(git -C "$repo" rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
-    echo "stamp-build-number: a shallow clone can't count its commits; CFBundleVersion stays 1"
-  elif count=$(git -C "$repo" rev-list --count HEAD 2>/dev/null) && [ -n "$count" ]; then
-    "$buddy" -c "Set :CFBundleVersion $count" "$plist" && echo "stamp-build-number: CFBundleVersion $count"
-  else
-    echo "stamp-build-number: can't count the commits in $repo; CFBundleVersion stays 1"
-  fi
+if [ "$(git -C "$repo" rev-parse --is-shallow-repository 2>/dev/null)" = true ]; then
+  echo "stamp-build-number: a shallow clone can't count its commits"
+  count=1
+elif ! count=$(git -C "$repo" rev-list --count HEAD 2>/dev/null) || [ -z "$count" ]; then
+  echo "stamp-build-number: can't count the commits in $repo"
+  count=1
 fi
+"$buddy" -c "Set :CFBundleVersion $count" "$plist" && echo "stamp-build-number: CFBundleVersion $count"
 exit 0
