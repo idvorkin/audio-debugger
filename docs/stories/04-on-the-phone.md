@@ -115,3 +115,42 @@ check)
   - Given the Mac app is open
   - When I look at the Dock
   - Then it shows the same icon
+
+## 023 — Every build says which build it is
+
+**Summary**: iOS builds use the commit count by default, so About shows versions like "1.0 (85)" and Igor can
+tell builds apart.
+**Status**: Verified on `a1fe8f9` with full app simulator builds: `92` by default (the commit count), `777` with an
+explicit override, `92` again after; a shallow clone failed the build, and with `STAMP_BUILD_NUMBER_OPTIONAL=1` built
+with `1` and a warning; a missing Info.plist failed the build with and without an override. Phone builds and archives
+still await verification. The effect on over-the-air replacement from /builds is unknown.
+**Why**: 2026-12-01: Igor's iPhone and /builds both showed Audio Debugger 1.0 (1), so no build could be told from
+another, and an over-the-air Install from /builds left the phone's build in place (Context Grabber #1585 hit the same).
+
+**Use Case**: As Igor, I want every build to say which build it is, so that I can tell whether my phone runs the
+newest.
+
+**Acceptance Criteria**
+
+- Scenario: Default build number
+  - Given `just iphone`, Xcode or a simulator build
+  - When it builds from a full checkout without a build number override
+  - Then its build number (CFBundleVersion) is the commit count
+- Scenario: Explicit build number
+  - Given a build number passed to `xcodebuild`
+  - When it produces a valid built Info.plist
+  - Then its build number is the supplied value (1 counts as no override)
+- Scenario: Stamping is impossible
+  - Given the commits cannot be counted and no build number override is set
+  - And `STAMP_BUILD_NUMBER_OPTIONAL` is unset or has a value other than `1`
+  - When it builds
+  - Then the build fails with an error
+- Scenario: Optional stamping
+  - Given the commits cannot be counted and no build number override is set
+  - And `STAMP_BUILD_NUMBER_OPTIONAL=1` is set
+  - When it builds
+  - Then the build keeps `CFBundleVersion` at `1` and emits a warning
+- Scenario: Missing built Info.plist
+  - Given the built Info.plist is missing
+  - When it builds
+  - Then the build fails with an error, even with a build number override or the stamping opt-out
