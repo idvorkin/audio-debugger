@@ -41,7 +41,8 @@ targets:
         basedOnDependencyAnalysis: false
     postBuildScripts:
       - name: Stamp the build number
-        # BugKit's stamp, from the package checkout this build resolved (a build's and an archive's BUILD_DIR differ).
+        # BUILD_DIR is nested differently for builds and archives.
+        # The stamp rewrites the processed plist, so Xcode regenerates it on the next build.
         script: |
           d="$BUILD_DIR"
           stamp=SourcePackages/checkouts/bug-kit/scripts/stamp-build-number.sh
