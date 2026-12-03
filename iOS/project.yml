@@ -41,7 +41,13 @@ targets:
         basedOnDependencyAnalysis: false
     postBuildScripts:
       - name: Stamp the build number
-        script: '"$SRCROOT/../scripts/stamp-build-number.sh" "$SCRIPT_INPUT_FILE_0"'
+        # BugKit's stamp, from the package checkout this build resolved (a build's and an archive's BUILD_DIR differ).
+        script: |
+          d="$BUILD_DIR"
+          stamp=SourcePackages/checkouts/bug-kit/scripts/stamp-build-number.sh
+          while [ "$d" != / ] && [ ! -x "$d/$stamp" ]; do d=$(dirname "$d"); done
+          [ "$d" != / ] || { echo "error: no bug-kit package checkout above $BUILD_DIR (resolve packages)"; exit 1; }
+          "$d/$stamp" "$SCRIPT_INPUT_FILE_0" "$SRCROOT/.."
         inputFiles:
           - $(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)
         basedOnDependencyAnalysis: false
