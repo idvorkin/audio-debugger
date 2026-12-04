@@ -131,10 +131,10 @@ struct KeySheet: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
+        // BugKit's sheet is as tall as its rows and scrolls when they don't fit (bug-kit #175).
         KeyHelpSheet(table: KeyTable.all) { model.showKeys = false }
             #if os(macOS)
         .frame(width: 560)
-        .frame(minHeight: 400, idealHeight: 780, maxHeight: 900)
             #endif
     }
 }
