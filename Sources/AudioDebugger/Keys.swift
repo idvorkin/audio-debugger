@@ -17,17 +17,6 @@ enum BareKey: Equatable {
         default: self = .character(key)
         }
     }
-
-    /// The same key for SwiftUI's keyboard shortcuts (the iPad's keyboard commands).
-    var equivalent: KeyEquivalent {
-        switch self {
-        case .space: .space
-        case .escape: .escape
-        case .left: .leftArrow
-        case .right: .rightArrow
-        case .character(let c): KeyEquivalent(Character(c))
-        }
-    }
 }
 
 extension AppModel {
@@ -137,37 +126,16 @@ extension AppModel {
     }
 }
 
-/// Story 016: ?, every key and what it does (AudioCore's `KeyTable`, the stories' "Keys at a glance").
+/// Story 016: ?, every key and what it does, on BugKit's shared sheet.
 struct KeySheet: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            KeyList()
-            HStack {
-                Spacer()
-                Button("Done") { model.showKeys = false }.keyboardShortcut(.cancelAction)
-            }
-        }
-        .padding(20)
-        .frame(minWidth: 460)
-    }
-}
-
-/// The key sheet's title and table: plain text, so `just screenshots` can draw it with `ImageRenderer`.
-struct KeyList: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Keys").font(.title3.bold())
-            Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 6) {
-                ForEach(KeyTable.all, id: \.keys) { entry in
-                    GridRow {
-                        Text(entry.keys).font(.system(.body, design: .monospaced)).bold()
-                        Text(entry.action).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-            }
-        }
+        // BugKit's sheet is as tall as its rows and scrolls when they don't fit (bug-kit #175).
+        KeyHelpSheet(table: KeyTable.all) { model.showKeys = false }
+            #if os(macOS)
+        .frame(width: 560)
+            #endif
     }
 }
 
@@ -185,12 +153,12 @@ struct KeyCommands: Commands {
 
     var body: some Commands {
         CommandMenu("Replay") {
-            ForEach(KeyTable.all.flatMap(\.commands), id: \.title) { command in
+            ForEach(KeyTable.all.commands, id: \.title) { command in
                 Button(command.title) {
                     guard !behindSheet else { return }
                     _ = model.press(BareKey(command: command.key), shift: command.shift)
                 }
-                .keyboardShortcut(BareKey(command: command.key).equivalent, modifiers: command.shift ? .shift : [])
+                .keyboardShortcut(command.equivalent.map { KeyboardShortcut($0, modifiers: command.modifiers) })
             }
             Divider()
             Button("Close Replay") {
@@ -204,6 +172,6 @@ struct KeyCommands: Commands {
     /// The bare keys these commands own; the screen's own key handler leaves them alone, so none fires twice. Not
     /// "?": typed with ⇧, it may not match a command without one, so the screen opens the sheet too (opening twice
     /// is harmless).
-    static let owned: Set<String> = Set(KeyTable.all.flatMap(\.commands).map(\.key)).subtracting(["?"])
+    static let owned: Set<String> = Set(KeyTable.all.commands.map(\.key)).subtracting(["?"])
 }
 #endif

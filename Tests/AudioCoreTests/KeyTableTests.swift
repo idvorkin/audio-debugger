@@ -1,3 +1,4 @@
+import BugKit
 import Foundation
 import Testing
 
@@ -13,7 +14,7 @@ import Testing
     let section = try #require(text.components(separatedBy: "## Keys at a glance").last)
     let rows = section.split(separator: "\n").map(String.init)
         .filter { $0.hasPrefix("| ") && !$0.hasPrefix("| Key ") }
-    #expect(rows == KeyTable.markdownRows)
+    #expect(rows == KeyTable.all.markdownRows)
 }
 
 // Story 003 and the change's intent: R, T and Y replay 5, 10 and 20 s, and no other key replays.
@@ -22,11 +23,11 @@ import Testing
 }
 
 @Test func replayKeysAreCommands() {
-    let replay = KeyTable.all.first { $0.keys == "R / T / Y" }
+    let replay = KeyTable.all.entries.first { $0.keys == "R / T / Y" }
     #expect(replay?.commands.map(\.key) == ["r", "t", "y"])
 }
 
-@Test func everyCommandIsUnique() {
-    let commands = KeyTable.all.flatMap(\.commands).map { "\($0.key)\($0.shift)" }
-    #expect(Set(commands).count == commands.count)
+// BugKit's own rules: no empty row, no unusable key, no key or title claimed twice.
+@Test func tableIsSound() {
+    #expect(KeyTable.all.problems == [])
 }

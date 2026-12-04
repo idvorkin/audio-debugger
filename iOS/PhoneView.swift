@@ -57,7 +57,7 @@ struct PhoneView: View {
             }
         }
         .sheet(isPresented: Binding(get: { model.showKeys }, set: { model.showKeys = $0 })) {
-            ScrollView { KeySheet().environment(model) }
+            KeySheet().environment(model)
         }
         .sheet(isPresented: Binding(get: { model.showAbout }, set: { model.showAbout = $0 })) {
             NavigationStack {

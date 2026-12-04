@@ -146,7 +146,9 @@ its marks were wrong. Each change is logged as `input_format` with the line's te
 iPad or iPhone with a keyboard the keys are the app's keyboard commands, so holding ⌘ lists them, and ⌘. closes
 the replay (the iPad's Folio keyboard has no Esc).
 **Status**: Built in bcaa22a (ad-49f). Verified on `just selftest` (Mac: R, the sheet blocks Y, Esc closes it, Y
-replays) and `just ios-build`; the iPad keyboard check is still to do.
+replays) and `just ios-build`; the iPad keyboard check is still to do. BugKit's shared
+sheet (keyhelp-shared, BugKit 0.4.1): `just selftest` on the Mac again; drawn on the Mac and on the iPhone 17
+simulator, top and end of the list, the last key above Done. Swiping by hand and an iPad keyboard are not tried.
 **Why**: "Should probably show me keyboard shortcuts" (Igor, 2026-11-26).
 
 **Use Case**: As Igor, I want to see every key without opening the repo, so that I can use the app from the
@@ -157,7 +159,11 @@ keyboard on the Mac and the iPad.
 - Scenario: The key sheet
   - Given the app is open
   - When I press ?
-  - Then a sheet lists every key in the "Keys at a glance" table with its action, and Esc closes it
+  - Then a sheet lists every key in the "Keys at a glance" table with its action, and Esc or Done closes it
+- Scenario: A window too short for the list
+  - Given the key sheet is open and its list is taller than the sheet
+  - When I scroll
+  - Then the rest of the list comes into view, down to the last key, and Done stays on screen
 - Scenario: Keys do nothing behind the sheet
   - Given the key sheet is open
   - When I press R or 3
@@ -175,7 +181,8 @@ keyboard on the Mac and the iPad.
   - When I type "r" or "n"
   - Then the letters go into the note, and no replay starts and nothing toggles
 
-**Notes**: One table in the code drives the sheet and the iPad's commands, and a host test checks it against
+**Notes**: The table and the sheet are BugKit's shared ones (bug-kit story 053); the rows are this app's. One table
+in the code drives the sheet and the iPad's commands, and a host test checks it against
 "Keys at a glance", so the three never drift. Each key fires once: the iPad's bare keys are handled either as a
 command or by the focused screen, never both. On iPadOS 15 and later, text fields see a key before the app's
 commands do, which is why typing a note never reaches the transport.

@@ -41,33 +41,39 @@ enum Screenshots {
             await wait(2)
             model.cancel()
             // Story 016: the key sheet. It is a window attached to the main one, which `screencapture -l` can't grab
-            // while the app is in the background ("could not create image from window"), so the app draws the sheet's
-            // table to keys.png itself and the recipe copies it.
-            renderKeys(into: dir, scale: window.backingScaleFactor)
+            // while the app is in the background ("could not create image from window"), so the app draws the sheet
+            // to keys.png itself and the recipe copies it.
+            renderKeys(model, into: dir)
             Log.selftest.info("screenshots done")
             quitApp()
         }
     }
 
-    /// The key sheet's table, as the dark sheet shows it, drawn to keys.png without Screen Recording.
-    private static func renderKeys(into dir: URL, scale: CGFloat) {
-        let view = KeyList()
-            .frame(width: 520, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(20)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .environment(\.colorScheme, .dark)
-        let renderer = ImageRenderer(content: view)
-        renderer.scale = scale
-        guard let image = renderer.cgImage,
-            let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
-        else {
+    /// The key sheet drawn to keys.png without Screen Recording: in an unshown window, since `ImageRenderer` leaves a
+    /// scrolling list blank.
+    private static func renderKeys(_ model: AppModel, into dir: URL) {
+        let host = NSHostingView(
+            rootView: KeySheet().environment(model)
+                .background(Color(nsColor: .windowBackgroundColor)).environment(\.colorScheme, .dark))
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: [.borderless], backing: .buffered,
+            defer: false)
+        window.isReleasedWhenClosed = false
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        guard let image = host.bitmapImageRepForCachingDisplay(in: host.bounds) else {
+            Log.selftest.error("screenshot keys: nothing drawn")
+            return
+        }
+        host.cacheDisplay(in: host.bounds, to: image)
+        guard let png = image.representation(using: .png, properties: [:]) else {
             Log.selftest.error("screenshot keys: nothing drawn")
             return
         }
         do {
             try png.write(to: dir.appendingPathComponent("keys.png"))
-            Log.selftest.info("screenshot keys: drawn \(image.width)x\(image.height)")
+            Log.selftest.info("screenshot keys: drawn \(image.pixelsWide)x\(image.pixelsHigh)")
         } catch {
             Log.selftest.error("screenshot keys: \(error.localizedDescription, privacy: .public)")
         }
