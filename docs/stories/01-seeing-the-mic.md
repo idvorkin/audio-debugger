@@ -193,7 +193,11 @@ commands do, which is why typing a note never reaches the transport.
 coming, a red line says so: the mic's name, that it is sending digital silence and for how long, its rate and its
 device id, selectable to copy. A mic that stops sending buffers at all says that instead. Both go into the session
 log and a bug report, and the line clears when sound comes back.
-**Status**: Planned (ad-a81)
+**Status**: Built in 9362df0 (ad-a81). Host tests: the zero run, a quiet room (-140 dBFS) never counted, the 1 s
+threshold, stalled over zeros, the line's text, one event per change with how long it lasted. Selftest on the
+MacBook mic: no line in a room (`silence none`); at input volume 0 the built-in mic sends exact zeros and the line
+and `mic_zeros` came at 1 s, grew to 5 s. `just ios-build` passes. Sound coming back, no buffers, the report's
+context and the Jieli receiver itself: to verify (run, Igor).
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
 every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
 the same signature on 2026-12-08 (context-grabber#1698).
