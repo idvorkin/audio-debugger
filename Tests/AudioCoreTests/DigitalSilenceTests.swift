@@ -49,17 +49,52 @@ import Testing
     #expect(MicSignal.sound.message(mic: "m", uid: "u", rate: 48_000) == nil)
 }
 
-@Test func theWatchSpeaksOnceOnEachChangeWithHowLongItLasted() {
-    var watch = MicSignalWatch()
-    #expect(watch.update(.sound) == nil)
-    #expect(watch.update(.zeros(seconds: 1)) == .init(to: .zeros(seconds: 1), lasted: nil))
-    #expect(watch.update(.zeros(seconds: 2)) == nil)  // the run growing is not a change
-    #expect(watch.update(.zeros(seconds: 4.5)) == nil)
-    #expect(watch.update(.sound) == .init(to: .sound, lasted: 4.5))
+@Test func theWatchRecordsSilenceAndRecoveryWithoutPolling() {
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    let zeros = [Float](repeating: 0, count: 4_800)
+    for tenth in 1..<10 {
+        #expect(watch.receive(zeros, at: Double(tenth) / 10).isEmpty)
+    }
+    #expect(watch.receive(zeros, at: 1) == [.init(to: .zeros(seconds: 1), lasted: nil)])
+    #expect(watch.receive(zeros, at: 1.1).isEmpty)
+    #expect(watch.receive([0.001], at: 1.2) == [.init(to: .sound, lasted: 1.1)])
     #expect(watch.signal == .sound)
-    #expect(watch.update(.stalled(seconds: 1.2)) == .init(to: .stalled(seconds: 1.2), lasted: nil))
-    #expect(watch.update(.zeros(seconds: 1)) == .init(to: .zeros(seconds: 1), lasted: 1.2))
-    #expect(watch.signal.event == "mic_zeros")
+    #expect(MicSignal.zeros(seconds: 1).event == "mic_zeros")
     #expect(MicSignal.sound.event == "mic_audio_back")
     #expect(MicSignal.stalled(seconds: 1).event == "mic_stalled")
+}
+
+@Test func theWatchBreaksTheZeroRunAcrossAnUnpolledStall() {
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    let zeros = [Float](repeating: 0, count: 4_800)
+    for tenth in 1..<10 {
+        #expect(watch.receive(zeros, at: Double(tenth) / 10).isEmpty)
+    }
+    #expect(
+        watch.receive(zeros, at: 2.9)
+            == [.init(to: .stalled(seconds: 2), lasted: nil), .init(to: .sound, lasted: 2)])
+    #expect(watch.signal == .sound)
+    for tenth in 30..<38 {
+        #expect(watch.receive(zeros, at: Double(tenth) / 10).isEmpty)
+    }
+    #expect(watch.receive(zeros, at: 3.8) == [.init(to: .zeros(seconds: 1), lasted: nil)])
+}
+
+@Test func theWatchRecordsAZeroRunThatEndsInsideABuffer() {
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    #expect(watch.receive([Float](repeating: 0, count: 47_999), at: 0.99).isEmpty)
+    #expect(
+        watch.receive([0, 0.001], at: 1)
+            == [.init(to: .zeros(seconds: 1), lasted: nil), .init(to: .sound, lasted: 1)])
+    #expect(watch.signal == .sound)
+}
+
+@Test func theWatchReportsATimeoutOnceAndRecordsItsFullDuration() {
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    #expect(watch.check(at: 0.99) == nil)
+    #expect(watch.check(at: 1) == .init(to: .stalled(seconds: 1), lasted: nil))
+    #expect(watch.check(at: 2) == nil)
+    #expect(watch.signal == .stalled(seconds: 2))
+    #expect(watch.receive([0.001], at: 2.5) == [.init(to: .sound, lasted: 2.5)])
+    #expect(watch.signal == .sound)
 }

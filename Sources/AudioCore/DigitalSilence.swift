@@ -82,6 +82,9 @@ func wholeSeconds(_ s: Double) -> String { "\(Int(s)) s" }
 /// how long the trouble lasted. Readings in between change nothing.
 public struct MicSignalWatch: Sendable {
     public private(set) var signal: MicSignal = .sound
+    private let rate: Double
+    private var newest: Double
+    private var zeros = ZeroRun()
 
     public struct Change: Equatable, Sendable {
         public let to: MicSignal
@@ -89,9 +92,44 @@ public struct MicSignalWatch: Sendable {
         public let lasted: Double?
     }
 
-    public init() {}
+    public init(rate: Double, openedAt: Double) {
+        self.rate = rate
+        newest = openedAt
+    }
 
-    public mutating func update(_ next: MicSignal) -> Change? {
+    public mutating func check(at now: Double) -> Change? {
+        let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: now - newest)
+        if case .stalled = next { zeros = ZeroRun() }
+        return update(next)
+    }
+
+    public mutating func receive<C: BidirectionalCollection>(_ buffer: C, at now: Double) -> [Change]
+    where C.Element == Float {
+        guard !buffer.isEmpty else { return [] }
+        var changes: [Change] = []
+        if let change = check(at: now) { changes.append(change) }
+        newest = now
+
+        var remaining = buffer[...]
+        while Double(zeros.samples + remaining.count) >= rate * MicSignal.threshold,
+            let sound = remaining.firstIndex(where: { $0 != 0 })
+        {
+            zeros.feed(remaining[..<sound])
+            if let change = update(MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: 0)) {
+                changes.append(change)
+            }
+            zeros = ZeroRun()
+            if let change = update(.sound) { changes.append(change) }
+            remaining = remaining[remaining.index(after: sound)...]
+        }
+        zeros.feed(remaining)
+        if let change = update(MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: 0)) {
+            changes.append(change)
+        }
+        return changes
+    }
+
+    private mutating func update(_ next: MicSignal) -> Change? {
         defer { signal = next }
         if next.sameKind(as: signal) { return nil }
         return Change(to: next, lasted: signal.seconds)

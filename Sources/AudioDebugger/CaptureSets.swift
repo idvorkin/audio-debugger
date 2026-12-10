@@ -111,7 +111,7 @@ extension AppModel {
         let captures = mics.map { _ in Capture() }
         // Every open starts now, each on its own capture's queue; the take starts once they have all opened or
         // failed, so every stream covers the same span (a Bluetooth mic can take seconds).
-        let opens = zip(captures, mics).map { capture, mic in Task { await Self.open(capture, mic.uid) } }
+        let opens = zip(captures, mics).map { capture, mic in Task { await Self.open(capture, mic) } }
         var results: [(Result<Double, Error>, Int)] = []
         for open in opens { results.append(await open.value) }
         defer { for capture in captures { capture.stop() } }
@@ -142,7 +142,7 @@ extension AppModel {
             let turn = "\(mic.name), \(i + 1) of \(mics.count)"
             captureRun = CaptureRun(mode: .inTurn, status: "Opening \(turn)")
             let capture = Capture()
-            let (result, ms) = await Self.open(capture, mic.uid)
+            let (result, ms) = await Self.open(capture, mic)
             Log.mic.info("capture set in turn: \(turn, privacy: .public) opened in \(ms) ms")
             guard case .success = result else {
                 capture.stop()
@@ -202,9 +202,9 @@ extension AppModel {
         captureRun = nil
     }
 
-    private static func open(_ capture: Capture, _ uid: String) async -> (Result<Double, Error>, Int) {
+    private static func open(_ capture: Capture, _ mic: Mic) async -> (Result<Double, Error>, Int) {
         let start = Date()
-        let result = await withCheckedContinuation { done in capture.start(uid: uid) { done.resume(returning: $0) } }
+        let result = await withCheckedContinuation { done in capture.start(mic: mic) { done.resume(returning: $0) } }
         return (result, Int(Date().timeIntervalSince(start) * 1000))
     }
 
