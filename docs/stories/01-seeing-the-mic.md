@@ -186,3 +186,48 @@ in the code drives the sheet and the iPad's commands, and a host test checks it 
 "Keys at a glance", so the three never drift. Each key fires once: the iPad's bare keys are handled either as a
 command or by the focused screen, never both. On iPadOS 15 and later, text fields see a key before the app's
 commands do, which is why typing a note never reaches the transport.
+
+## 024 — Tell a dead mic from a quiet room
+
+**Summary**: When the open mic sends exactly zero, sample after sample, for a second or more while its buffers keep
+coming, a red line says so: the mic's name, that it is sending digital silence and for how long, its rate and its
+device id, selectable to copy. A mic that stops sending buffers at all says that instead. Both go into the session
+log and a bug report, and the line clears when sound comes back.
+**Status**: Planned (ad-a81)
+**Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
+every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
+the same signature on 2026-12-08 (context-grabber#1698).
+
+**Use Case**: As Igor, I want the app to tell me when a mic is delivering digital silence, so that I check the
+transmitter or the cable instead of my voice or the room.
+
+**Acceptance Criteria**
+
+- Scenario: A receiver with no transmitter
+  - Given the USB receiver is open and its buffers arrive, every sample exactly zero
+  - When a second has passed
+  - Then a red line reads "USBAudio1.0 is sending digital silence: exact zeros for 1 s at 48 kHz", grows with the
+    run, names the device id, and can be selected and copied
+- Scenario: A quiet room is not silence
+  - Given the built-in mic in a silent room, its samples tiny but not zero
+  - When any time passes
+  - Then no silence line shows
+- Scenario: A mic starting up
+  - Given a mic that sends zeros for less than a second after it opens, then sound
+  - When it opens
+  - Then no silence line shows
+- Scenario: Sound comes back
+  - Given the silence line is showing
+  - When the mic sends one sample that is not zero
+  - Then the line clears and the session log records how long the silence lasted
+- Scenario: No buffers at all
+  - Given an open mic whose buffers stop arriving
+  - When a second has passed
+  - Then the red line says the mic has sent no audio for that long, not that it sent silence
+- Scenario: The line goes with the report
+  - Given the silence line is showing
+  - When I save a bug report (⌘I)
+  - Then the report's context carries the same line
+
+**Notes**: "Exact zeros" means every sample is 0.0, not merely quiet: a real mic's noise never lands on zero for a
+second. A switch to another mic starts the count again. The phone shows the same line under the status line.

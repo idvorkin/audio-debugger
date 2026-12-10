@@ -37,7 +37,7 @@ enum SelfTest {
             func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
             await wait(seconds)
             Log.selftest.info(
-                "mic \(model.mic?.name ?? "none", privacy: .public); mics \(model.mics.count, privacy: .public); error \(model.micError ?? "none", privacy: .public)"
+                "mic \(model.mic?.name ?? "none", privacy: .public); mics \(model.mics.count, privacy: .public); error \(model.micError ?? "none", privacy: .public); silence \(model.silenceError ?? "none", privacy: .public)"
             )
             _ = model.press(.character("r"), shift: false)  // story 003: R is the last 5 s
             await wait(2)

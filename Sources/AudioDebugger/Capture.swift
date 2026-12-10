@@ -21,6 +21,10 @@ final class Capture: @unchecked Sendable {
         var rate: Double = 48_000
         /// When the newest buffer came in (`systemUptime`, seconds): a capture set lines its streams up by it.
         var newest: TimeInterval = 0
+        /// Story 024: when this mic opened (`systemUptime`), so a mic is given a second for its first buffer.
+        var openedAt: TimeInterval = 0
+        /// Story 024: the exact-zero samples at the end of the stream.
+        var zeros = ZeroRun()
     }
 
     private let queue = DispatchQueue(label: "mic-open", qos: .userInitiated)
@@ -52,6 +56,7 @@ final class Capture: @unchecked Sendable {
         // reopen (iOS reopens on every route change and interruption) keeps the last 20 s, with a gap in them.
         let rate = source.sampleRate
         let capacity = replaySeconds * Int(rate)
+        let now = ProcessInfo.processInfo.systemUptime
         buffers.withLock { b in
             if b.ring.capacity == capacity {
                 b.running = true
@@ -59,6 +64,8 @@ final class Capture: @unchecked Sendable {
             } else {
                 b = Buffers(ring: RingBuffer(capacity: capacity), rate: rate)
             }
+            b.openedAt = now
+            b.zeros = ZeroRun()
         }
         self.source = source
         Log.mic.info("capture started: \(source.name, privacy: .public) at \(rate, privacy: .public) Hz")
@@ -95,6 +102,7 @@ final class Capture: @unchecked Sendable {
             $0.scope.write(samples)
             $0.clips += clipped
             $0.newest = now
+            $0.zeros.feed(samples)
         }
     }
 
@@ -118,6 +126,14 @@ final class Capture: @unchecked Sendable {
     }
 
     func resetClips() { buffers.withLock { $0.clips = 0 } }
+
+    /// Story 024: what the open mic is delivering: sound, exact zeros, or no buffers.
+    func signal() -> MicSignal {
+        let now = ProcessInfo.processInfo.systemUptime
+        return buffers.withLock { b in
+            MicSignal(zeroSamples: b.zeros.samples, rate: b.rate, sinceLastBuffer: now - max(b.newest, b.openedAt))
+        }
+    }
 }
 
 enum CaptureError: Error, CustomStringConvertible {

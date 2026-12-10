@@ -34,6 +34,9 @@ final class AppModel {
     var mics: [Mic] { micControl.mics }
     var mic: Mic? { micControl.mic }
     var micError: String? { micControl.error }
+    /// Story 024: the open mic is sending exact zeros, or no buffers; nil while it sends sound.
+    private(set) var silenceError: String?
+    private var signalWatch = MicSignalWatch()
     /// The open input, its rate and call mode (story 015); nil while none is open. The rate is the readings' own.
     private(set) var input: InputFormat?
     /// The mic and rate `input` was last opened at, so a route change can refresh its name and call mode.
@@ -296,7 +299,29 @@ final class AppModel {
     private func setOpened(_ o: (mic: Mic, rate: Double)?) {
         opened = o
         if o == nil { floor = NoiseFloor() }
+        // Story 024: a newly opened mic (or none) starts with a clean judgement; the switch itself is logged.
+        signalWatch = MicSignalWatch()
+        silenceError = nil
         refreshInput()
+    }
+
+    /// Story 024: exact zeros or no buffers from the open mic, as a red line and a session-log event on each change.
+    private func judgeSignal() {
+        guard let o = opened else { return }
+        let signal = capture.signal()
+        silenceError = signal.message(mic: o.mic.name, uid: o.mic.uid, rate: o.rate)
+        guard let change = signalWatch.update(signal) else { return }
+        var fields: [String: Any] = ["name": o.mic.name, "uid": o.mic.uid, "rate": o.rate]
+        if let lasted = change.lasted { fields["lasted"] = (lasted * 10).rounded() / 10 }
+        if let line = silenceError { fields["message"] = line }
+        SessionLog.shared.event(change.to.event, fields)
+        if let line = silenceError {
+            Log.mic.error("\(line, privacy: .public)")
+        } else {
+            Log.mic.info(
+                "\(o.mic.name, privacy: .public): sound back after \(change.lasted ?? 0, format: .fixed(precision: 1), privacy: .public) s"
+            )
+        }
     }
 
     /// The line under the mic bar from the open mic and the route as it stands; logged when its text changes.
@@ -344,6 +369,7 @@ final class AppModel {
         // Not until the scope window is real audio: its zero padding is not the room.
         if liveSamples == scopeSize { floor.update(rmsDB: rmsDB) }
         clips = snap.clips
+        judgeSignal()
 
         let db = analyzer.decibelSpectrum(window)
         spectrum = db

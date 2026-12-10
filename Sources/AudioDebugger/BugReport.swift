@@ -76,6 +76,7 @@ extension AppModel {
             "noise_reduction": .bool(processing.noiseReduction), "voice_boost": .bool(processing.voiceBoost),
         ]
         if let micError { c["mic_error"] = .string(micError) }
+        if let silenceError { c["mic_silence"] = .string(silenceError) }  // story 024
         if replayOpen {
             c["replay_time"] = .double(seconds(position))
             c["replay_duration"] = .double(seconds(replayLength))
