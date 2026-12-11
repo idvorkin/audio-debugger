@@ -69,11 +69,9 @@ enum Mics {
 
     /// The input the route really uses (it can differ from the port asked for), and whether it is a Bluetooth
     /// headset in call (hands-free) mode, for the line under the mic bar (story 015).
-    static func input(for mic: Mic) -> (name: String, callMode: Bool) {
-        guard let port = AVAudioSession.sharedInstance().currentRoute.inputs.first else {
-            return (mic.name, mic.isBluetooth)
-        }
-        return (port.portName, port.portType == .bluetoothHFP)
+    static func input(for _: Mic) -> (name: String, uid: String, callMode: Bool)? {
+        guard let port = AVAudioSession.sharedInstance().currentRoute.inputs.first else { return nil }
+        return (port.portName, port.uid, port.portType == .bluetoothHFP)
     }
 
     /// The session's route as it stands, for the log (ad-944): inputs and outputs as "name (port type)", the

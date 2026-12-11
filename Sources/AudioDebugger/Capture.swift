@@ -21,6 +21,44 @@ final class Capture: @unchecked Sendable {
         var rate: Double = 48_000
         /// When the newest buffer came in (`systemUptime`, seconds): a capture set lines its streams up by it.
         var newest: TimeInterval = 0
+        var diagnostic: Diagnostic?
+    }
+
+    private struct Diagnostic {
+        let sourceToken: Int
+        let requestedUID: String
+        let rate: Double
+        var name: String
+        var uid: String
+        var watch: MicSignalWatch
+
+        mutating func receive(_ samples: UnsafeBufferPointer<Float>, at now: TimeInterval) {
+            let changes = watch.receive(samples, at: now)
+            for change in changes { log(change) }
+        }
+
+        mutating func check(at now: TimeInterval) {
+            if let change = watch.check(at: now) { log(change) }
+        }
+
+        func message(for signal: MicSignal) -> String? {
+            signal.message(mic: name, uid: uid, rate: rate)
+        }
+
+        private func log(_ change: MicSignalWatch.Change) {
+            var fields: [String: Any] = ["name": name, "uid": uid, "rate": rate]
+            if let lasted = change.lasted { fields["lasted"] = (lasted * 10).rounded() / 10 }
+            let line = message(for: change.to)
+            if let line { fields["message"] = line }
+            SessionLog.shared.event(change.to.event, fields)
+            if let line {
+                Log.mic.error("\(line, privacy: .public)")
+            } else {
+                Log.mic.info(
+                    "\(name, privacy: .public): sound back after \(change.lasted ?? 0, format: .fixed(precision: 1), privacy: .public) s"
+                )
+            }
+        }
     }
 
     private let queue = DispatchQueue(label: "mic-open", qos: .userInitiated)
@@ -28,36 +66,49 @@ final class Capture: @unchecked Sendable {
     /// The open source's number, on `queue` only: a failure from a source since closed is dropped.
     private var current = 0
     private let buffers = OSAllocatedUnfairLock(initialState: Buffers())
+    private let monitorSignal: Bool
     /// Called on the main queue when the source fails at runtime (the device went away, an interruption ended).
     var onFailure: (() -> Void)?
 
-    /// Closes the open mic and opens `uid`; `done` gets the mic's rate, or why it would not open, on the main queue.
-    func start(uid: String, done: @escaping @MainActor (Result<Double, Error>) -> Void) {
+    init(monitorSignal: Bool = false) {
+        self.monitorSignal = monitorSignal
+    }
+
+    /// Closes the open mic and opens `mic`; `done` gets the mic's rate, or why it would not open, on the main queue.
+    func start(mic: Mic, done: @escaping @MainActor (Result<Double, Error>) -> Void) {
         queue.async { [self] in
-            let result = Result { try open(uid: uid) }
+            let result = Result { try open(mic) }
             DispatchQueue.main.async { MainActor.assumeIsolated { done(result) } }
         }
     }
 
     func stop() { queue.async { [self] in close() } }
 
-    private func open(uid: String) throws -> Double {
+    private func open(_ mic: Mic) throws -> Double {
         close()
         let token = current
         let source = try MicSource(
-            uid: uid, deliver: { [weak self] samples in self?.ingest(samples) },
+            uid: mic.uid, deliver: { [weak self] samples in self?.ingest(samples, from: token) },
             onFailure: { [weak self] in self?.sourceFailed(token) })
         try source.start()
         // After the start, so a source that fails to start loses nothing. At the same rate the ring carries on: a
         // reopen (iOS reopens on every route change and interruption) keeps the last 20 s, with a gap in them.
         let rate = source.sampleRate
         let capacity = replaySeconds * Int(rate)
+        let now = ProcessInfo.processInfo.systemUptime
+        let route = monitorSignal ? Mics.input(for: mic) : nil
         buffers.withLock { b in
             if b.ring.capacity == capacity {
                 b.running = true
                 b.scope.reset()
             } else {
                 b = Buffers(ring: RingBuffer(capacity: capacity), rate: rate)
+            }
+            if monitorSignal {
+                b.diagnostic = Diagnostic(
+                    sourceToken: token, requestedUID: mic.uid, rate: rate, name: route?.name ?? mic.name,
+                    uid: route?.uid ?? mic.uid,
+                    watch: MicSignalWatch(rate: rate, openedAt: now))
             }
         }
         self.source = source
@@ -76,6 +127,10 @@ final class Capture: @unchecked Sendable {
 
     private func close() {
         current += 1
+        buffers.withLock {
+            $0.diagnostic?.check(at: ProcessInfo.processInfo.systemUptime)
+            $0.diagnostic = nil
+        }
         source?.stop()
         source = nil
         // The live view must not keep analysing the last window as if it were live; the replay ring stays.
@@ -86,7 +141,7 @@ final class Capture: @unchecked Sendable {
     }
 
     /// On the source's own thread.
-    private func ingest(_ samples: UnsafeBufferPointer<Float>) {
+    private func ingest(_ samples: UnsafeBufferPointer<Float>, from token: Int) {
         let clipped = samples.reduce(0) { $0 + (abs($1) >= 0.999 ? 1 : 0) }
         let now = ProcessInfo.processInfo.systemUptime
         buffers.withLock {
@@ -95,6 +150,9 @@ final class Capture: @unchecked Sendable {
             $0.scope.write(samples)
             $0.clips += clipped
             $0.newest = now
+            if $0.diagnostic?.sourceToken == token {
+                $0.diagnostic?.receive(samples, at: ProcessInfo.processInfo.systemUptime)
+            }
         }
     }
 
@@ -118,6 +176,29 @@ final class Capture: @unchecked Sendable {
     }
 
     func resetClips() { buffers.withLock { $0.clips = 0 } }
+
+    func updateSignalInput(for requestedUID: String, name: String, uid: String) {
+        buffers.withLock { b in
+            guard var diagnostic = b.diagnostic, diagnostic.requestedUID == requestedUID else { return }
+            if diagnostic.uid != uid {
+                let now = ProcessInfo.processInfo.systemUptime
+                diagnostic.check(at: now)
+                diagnostic.watch = MicSignalWatch(rate: diagnostic.rate, openedAt: now)
+            }
+            diagnostic.name = name
+            diagnostic.uid = uid
+            b.diagnostic = diagnostic
+        }
+    }
+
+    /// Story 024: what the open mic is delivering: sound, exact zeros, or no buffers.
+    func signalMessage() -> String? {
+        buffers.withLock { b in
+            b.diagnostic?.check(at: ProcessInfo.processInfo.systemUptime)
+            guard let diagnostic = b.diagnostic else { return nil }
+            return diagnostic.message(for: diagnostic.watch.signal)
+        }
+    }
 }
 
 enum CaptureError: Error, CustomStringConvertible {

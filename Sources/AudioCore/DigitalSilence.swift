@@ -1,0 +1,146 @@
+import Foundation
+
+// Story 024 (ad-a81): tell a mic that delivers nothing from a quiet room. A receiver with no transmitter keeps its USB
+// audio interface up and streams samples that are exactly 0.0; a mic that went away stops sending buffers at all.
+// A real mic's noise never lands on exactly zero for a second, however quiet the room.
+
+/// The exact-zero samples at the end of the stream: counted on the capture thread, buffer by buffer.
+public struct ZeroRun: Sendable, Equatable {
+    /// Consecutive samples, ending with the newest, that are exactly zero.
+    public private(set) var samples = 0
+
+    public init() {}
+
+    /// Scans back from the buffer's end, so a buffer with sound costs a few comparisons.
+    public mutating func feed<C: BidirectionalCollection>(_ buffer: C) where C.Element == Float {
+        if let last = buffer.lastIndex(where: { $0 != 0 }) {
+            samples = buffer.distance(from: buffer.index(after: last), to: buffer.endIndex)
+        } else {
+            samples += buffer.count
+        }
+    }
+}
+
+/// What the open mic is delivering, judged once a reading from the zero run and the newest buffer's age.
+public enum MicSignal: Equatable, Sendable {
+    case sound
+    /// Buffers arrive, every sample exactly zero, for this many seconds.
+    case zeros(seconds: Double)
+    /// No buffer for this many seconds.
+    case stalled(seconds: Double)
+
+    /// How long either lasts before it counts: a mic starting up can send a few zero buffers, and buffers come
+    /// every 10–100 ms.
+    public static let threshold: Double = 1
+
+    /// `zeroSamples` at `rate` is the zero run; `sinceLastBuffer` is how long ago the newest buffer came, in seconds.
+    public init(zeroSamples: Int, rate: Double, sinceLastBuffer: Double) {
+        let zeros = rate > 0 ? Double(zeroSamples) / rate : 0
+        if sinceLastBuffer >= Self.threshold {
+            self = .stalled(seconds: sinceLastBuffer)
+        } else if zeros >= Self.threshold {
+            self = .zeros(seconds: zeros)
+        } else {
+            self = .sound
+        }
+    }
+
+    /// The red line, selectable, naming the mic, how long, its rate and its device id; nil for sound.
+    public func message(mic: String, uid: String, rate: Double) -> String? {
+        switch self {
+        case .sound:
+            return nil
+        case .zeros(let s):
+            return "\(mic) is sending digital silence: exact zeros for \(wholeSeconds(s)) at \(kiloHertz(rate)) kHz,"
+                + " not a quiet room. Check its transmitter, cable or hub, or compare the built-in mic. (\(uid))"
+        case .stalled(let s):
+            return "\(mic) has sent no audio for \(wholeSeconds(s)): no buffers are arriving. (\(uid))"
+        }
+    }
+
+    /// The session-log name of a change into this state.
+    public var event: String {
+        switch self {
+        case .sound: "mic_audio_back"
+        case .zeros: "mic_zeros"
+        case .stalled: "mic_stalled"
+        }
+    }
+
+    func sameKind(as other: MicSignal) -> Bool {
+        switch (self, other) {
+        case (.sound, .sound), (.zeros, .zeros), (.stalled, .stalled): true
+        default: false
+        }
+    }
+}
+
+/// Seconds as the line shows them: whole, counting up.
+func wholeSeconds(_ s: Double) -> String { "\(Int(s)) s" }
+
+/// Turns the readings into changes: one event when the mic goes silent or stalls, one when sound comes back, carrying
+/// how long the trouble lasted. Readings in between change nothing.
+public struct MicSignalWatch: Sendable {
+    public private(set) var signal: MicSignal = .sound
+    private let rate: Double
+    private var newest: Double
+    private var zeros = ZeroRun()
+
+    public struct Change: Equatable, Sendable {
+        public let to: MicSignal
+        /// On a return to sound or a switch between zeros and stalled: how long the trouble before it lasted.
+        public let lasted: Double?
+    }
+
+    public init(rate: Double, openedAt: Double) {
+        self.rate = rate
+        newest = openedAt
+    }
+
+    public mutating func check(at now: Double) -> Change? {
+        let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: now - newest)
+        if case .stalled = next { zeros = ZeroRun() }
+        return update(next)
+    }
+
+    public mutating func receive<C: BidirectionalCollection>(_ buffer: C, at now: Double) -> [Change]
+    where C.Element == Float {
+        guard !buffer.isEmpty else { return [] }
+        var changes: [Change] = []
+        if let change = check(at: now) { changes.append(change) }
+        newest = now
+
+        var remaining = buffer[...]
+        while Double(zeros.samples + remaining.count) >= rate * MicSignal.threshold,
+            let sound = remaining.firstIndex(where: { $0 != 0 })
+        {
+            zeros.feed(remaining[..<sound])
+            if let change = update(MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: 0)) {
+                changes.append(change)
+            }
+            zeros = ZeroRun()
+            if let change = update(.sound) { changes.append(change) }
+            remaining = remaining[remaining.index(after: sound)...]
+        }
+        zeros.feed(remaining)
+        if let change = update(MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: 0)) {
+            changes.append(change)
+        }
+        return changes
+    }
+
+    private mutating func update(_ next: MicSignal) -> Change? {
+        defer { signal = next }
+        if next.sameKind(as: signal) { return nil }
+        return Change(to: next, lasted: signal.seconds)
+    }
+}
+
+extension MicSignal {
+    var seconds: Double? {
+        switch self {
+        case .sound: nil
+        case .zeros(let s), .stalled(let s): s
+        }
+    }
+}

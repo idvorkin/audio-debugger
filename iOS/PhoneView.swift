@@ -34,7 +34,10 @@ struct PhoneView: View {
             }
             StatusLine()
             if let error = model.micError {
-                Text(error).foregroundStyle(red).font(.callout)
+                Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
+            }
+            if let silence = model.silenceError {  // story 024: exact zeros or no buffers, selectable to copy
+                Text(silence).foregroundStyle(red).font(.callout).textSelection(.enabled)
             }
             HStack(spacing: 8) {
                 VStack(spacing: 8) {
