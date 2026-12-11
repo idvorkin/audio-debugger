@@ -200,7 +200,8 @@ and `mic_zeros` came at 1 s, grew to 5 s. `just ios-build` passes for 9362df0. T
 buffer gap resets the run, changes logged without screen polling, iOS names the active input) adds host cases for
 short-lived incidents and runs interrupted by a buffer gap; on merged main 238ba1a the volume-0 selftest again
 showed the line at 1 s and `just ios-build` passes. With the Mac's screen locked the built-in mic itself sends exact
-zeros at any volume, and the line said so. Buffers coming back still silent (ad-2vu, b6a7189): host test. Live recovery,
+zeros at any volume, and the line said so. Buffers coming back still silent (ad-2vu, b6a7189): host test. A buffer
+that waits for the lock is no stall (ad-qmj, this commit): host test; `just app` and `just ios-build` pass. Live recovery,
 route attribution, the report's context and the Jieli receiver itself remain to verify (run, Igor).
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
 every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
@@ -233,6 +234,11 @@ transmitter or the cable instead of my voice or the room.
   - When a second has passed
   - Then the red line says the mic has sent no audio for that long, not that it sent silence
   - And a zero run starts fresh when buffers resume
+- Scenario: A buffer that waits its turn is not a stall
+  - Given an open mic whose buffers arrive less than a second apart
+  - When the app is busy (saving the replay, a bug report) as one arrives, so it is taken in a few ms late
+  - Then no line says the mic has sent no audio and the session log records no `mic_stalled`: a buffer counts from
+    when it arrived, not from when it was taken in, and a zero run in progress carries on
 - Scenario: Buffers come back still silent
   - Given the line says the mic has sent no audio, or that it is sending digital silence
   - When buffers arrive again and every sample is exactly zero

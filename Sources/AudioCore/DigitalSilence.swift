@@ -100,8 +100,10 @@ public struct MicSignalWatch: Sendable {
         newest = openedAt
     }
 
-    public mutating func check(at now: Double) -> Change? {
-        let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: now - newest)
+    /// `arrived` is when the newest buffer came, if one came that is not yet received (ad-qmj): stamped on arrival,
+    /// then waiting for the lock this check holds. The gap counts to it, so the wait can't fake a stall.
+    public mutating func check(at now: Double, arrived: Double = -.infinity) -> Change? {
+        let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: now - max(newest, arrived))
         if case .stalled = next { zeros = ZeroRun() }
         return judge(next)
     }

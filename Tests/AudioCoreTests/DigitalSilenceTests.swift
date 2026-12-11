@@ -115,3 +115,19 @@ import Testing
     #expect(watch.receive([0.001], at: 2.5) == [.init(to: .sound, lasted: 2.5)])
     #expect(watch.signal == .sound)
 }
+
+@Test func aBufferWaitingForTheLockIsNotAStall() {
+    // ad-qmj: a buffer arrives at 0.995 s, 995 ms after the one before, and waits 10 ms for the ring lock; a check
+    // that gets the lock first, at 1.005 s, counts the gap to the buffer's arrival, not its intake.
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    let zeros = [Float](repeating: 0, count: 4_800)
+    #expect(watch.receive(zeros, at: 0).isEmpty)
+    #expect(watch.check(at: 1.005, arrived: 0.995) == nil)
+    #expect(watch.signal == .sound)
+    // Its intake, at its arrival time, still finds the zero run in progress: 0.2 s now.
+    #expect(watch.receive(zeros, at: 0.995).isEmpty)
+    #expect(
+        watch.receive([Float](repeating: 0, count: 38_400), at: 1.75) == [.init(to: .zeros(seconds: 1), lasted: nil)])
+    // An arrival older than the newest buffer taken in changes nothing: a real gap is still a stall.
+    #expect(watch.check(at: 3, arrived: 1.5) == .init(to: .stalled(seconds: 1.25), lasted: 1))
+}
