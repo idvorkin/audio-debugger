@@ -18,6 +18,9 @@ A native macOS app for finding out how a microphone actually sounds: see the sig
 - **Level meter**: RMS and peak, the held peak, guides at -18 and -6 dBFS.
 - **Status line**: RMS, peak, dominant frequency, pitch as a note (`A2 +3¢`), clipped samples, and a gain hint
   ("too quiet — turn gain up").
+- **Dead mic line**: in red, when the mic sends exact zeros for a second or more (digital silence, not a quiet
+  room) or stops sending audio at all, naming the mic and its device id, selectable to copy; it goes into the
+  session log and bug reports, and clears when sound comes back.
 - **Noise readout**: over the last 20 s, the noise floor (the gaps between words), the speech level, and the
   separation between them with a GOOD / OK / POOR band (`noise floor -62 dB  speech -17 dB  speech − floor 45 dB
   GOOD`). **H** opens [Reading background noise](docs/noise.html), which explains these numbers, where the voice
