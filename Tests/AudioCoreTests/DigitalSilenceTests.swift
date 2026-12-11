@@ -115,3 +115,50 @@ import Testing
     #expect(watch.receive([0.001], at: 2.5) == [.init(to: .sound, lasted: 2.5)])
     #expect(watch.signal == .sound)
 }
+
+@Test func aBufferWaitingForTheLockIsNotAStall() {
+    // ad-qmj: a buffer arrives at 0.995 s, 995 ms after the one before, and waits 10 ms for the ring lock; a check
+    // that gets the lock first, at 1.005 s, counts the gap to the buffer's arrival, not its intake.
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    let zeros = [Float](repeating: 0, count: 4_800)
+    #expect(watch.receive(zeros, at: 0).isEmpty)
+    #expect(watch.check(at: 1.005, arrived: 0.995) == nil)
+    #expect(watch.signal == .sound)
+    // Its intake, at its arrival time, still finds the zero run in progress: 0.2 s now.
+    #expect(watch.receive(zeros, at: 0.995).isEmpty)
+    #expect(
+        watch.receive([Float](repeating: 0, count: 38_400), at: 1.75) == [.init(to: .zeros(seconds: 1), lasted: nil)])
+    // An arrival older than the newest buffer taken in changes nothing: a real gap is still a stall.
+    #expect(watch.check(at: 3, arrived: 1.5) == .init(to: .stalled(seconds: 1.25), lasted: 1))
+}
+
+@Test(arguments: [false, true])
+func aPendingBufferPreservesARealStall(alreadyReported: Bool) {
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    #expect(watch.receive([0.001], at: 0).isEmpty)
+    if alreadyReported {
+        #expect(watch.check(at: 1.25) == .init(to: .stalled(seconds: 1.25), lasted: nil))
+    }
+    let expectedChange: MicSignalWatch.Change? = alreadyReported ? nil : .init(to: .stalled(seconds: 1.5), lasted: nil)
+    #expect(watch.check(at: 1.505, arrived: 1.5) == expectedChange)
+    #expect(watch.signal == .stalled(seconds: 1.5))
+    #expect(watch.check(at: 2.75, arrived: 1.5) == nil)
+    #expect(watch.signal == .stalled(seconds: 1.5))
+
+    let zeros = [Float](repeating: 0, count: 480)
+    #expect(watch.receive(zeros, at: 1.5) == [.init(to: .zeros(seconds: 0.01), lasted: 1.5)])
+    #expect(watch.receive([0.001], at: 2) == [.init(to: .sound, lasted: 0.01)])
+}
+
+@Test func aBufferFromBeforeTheWatchStartedDoesNotAffectIt() {
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 20.030)
+    let oldZeros = [Float](repeating: 0, count: 47_999)
+    #expect(watch.check(at: 20.040, arrived: 20) == nil)
+    #expect(watch.receive(oldZeros, at: 20).isEmpty)
+    #expect(watch.check(at: 21.010, arrived: 20) == nil)
+    #expect(watch.signal == .sound)
+
+    #expect(watch.receive([0], at: 21.010).isEmpty)
+    #expect(watch.signal == .sound)
+    #expect(watch.check(at: 22.010) == .init(to: .stalled(seconds: 1), lasted: nil))
+}

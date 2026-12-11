@@ -100,15 +100,20 @@ public struct MicSignalWatch: Sendable {
         newest = openedAt
     }
 
-    public mutating func check(at now: Double) -> Change? {
-        let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: now - newest)
-        if case .stalled = next { zeros = ZeroRun() }
-        return judge(next)
+    /// A published arrival newer than the watch's baseline ends the gap used for stall detection.
+    /// Only intake can change a stalled signal to silence or sound.
+    public mutating func check(at now: Double, arrived: Double = -.infinity) -> Change? {
+        let gap = (arrived > newest ? arrived : now) - newest
+        let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: gap)
+        guard case .stalled = next else { return nil }
+        zeros = ZeroRun()
+        return update(next)
     }
 
+    /// Ignores buffers stamped before the watch's current baseline, which starts at `openedAt`.
     public mutating func receive<C: BidirectionalCollection>(_ buffer: C, at now: Double) -> [Change]
     where C.Element == Float {
-        guard !buffer.isEmpty else { return [] }
+        guard now >= newest, !buffer.isEmpty else { return [] }
         var changes: [Change] = []
         if let change = check(at: now) { changes.append(change) }
         newest = now

@@ -200,8 +200,11 @@ and `mic_zeros` came at 1 s, grew to 5 s. `just ios-build` passes for 9362df0. T
 buffer gap resets the run, changes logged without screen polling, iOS names the active input) adds host cases for
 short-lived incidents and runs interrupted by a buffer gap; on merged main 238ba1a the volume-0 selftest again
 showed the line at 1 s and `just ios-build` passes. With the Mac's screen locked the built-in mic itself sends exact
-zeros at any volume, and the line said so. Buffers coming back still silent (ad-2vu, b6a7189): host test. Live recovery,
-route attribution, the report's context and the Jieli receiver itself remain to verify (run, Igor).
+zeros at any volume, and the line said so. Buffers coming back still silent (ad-2vu, b6a7189): host test. A buffer
+that waits for the lock is no stall (ad-qmj, 0a96259): host tests cover on-time and late arrivals waiting for intake.
+`just app` and `just ios-build` pass for 0a96259. Review follow-up b185422 adds a host regression for a buffer
+that arrives before a fresh silence watch's baseline. Live recovery, route attribution, the report's context and
+the Jieli receiver itself remain to verify (run, Igor).
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
 every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
 the same signature on 2026-12-08 (context-grabber#1698).
@@ -233,6 +236,16 @@ transmitter or the cable instead of my voice or the room.
   - When a second has passed
   - Then the red line says the mic has sent no audio for that long, not that it sent silence
   - And a zero run starts fresh when buffers resume
+- Scenario: A buffer that waits its turn is not a stall
+  - Given an open mic whose buffers arrive less than a second apart
+  - When the app is busy (saving the replay, a bug report) as one arrives, so it is taken in a few ms late
+  - Then no line says the mic has sent no audio and the session log records no `mic_stalled`: a buffer counts from
+    when it arrived, not from when it was taken in, and a zero run in progress carries on
+- Scenario: The first buffer after a stall waits its turn
+  - Given a mic has gone at least a second without sending buffers
+  - When the next buffer arrives and is waiting to be taken in
+  - Then the app reports the stall once, counting the gap up to that arrival
+  - And the samples in the buffer determine the next signal when the app takes it in
 - Scenario: Buffers come back still silent
   - Given the line says the mic has sent no audio, or that it is sending digital silence
   - When buffers arrive again and every sample is exactly zero
@@ -246,6 +259,11 @@ transmitter or the cable instead of my voice or the room.
   - Given iOS uses an input other than the mic I picked
   - When the open input sends digital silence
   - Then the red line, the session log and the report's silence field name that input and its device id
+- Scenario: A buffer is queued when the silence watch starts
+  - Given the app starts watching a mic after opening it or switching inputs
+  - When it takes in a buffer that arrived before the watch started
+  - Then the buffer contributes no samples to the watch's zero run
+  - And the first gap is measured from when the watch started
 - Scenario: The line goes with the report
   - Given the silence line is showing
   - When I save a bug report (⌘I)
