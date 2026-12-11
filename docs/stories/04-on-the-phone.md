@@ -25,6 +25,12 @@ a USB receiver) when the Mac is not with me.
   - Given an iPad with a hardware keyboard
   - When I press the Mac's keys (Space, R, N, ←)
   - Then they do what they do on the Mac
+- Scenario: Replay opened during a call
+  - Given a call holds the audio, and the mic's rate has changed since the last replay
+  - When I tap "▶ 20s", the call ends, and I tap Play
+  - Then the clip plays, at its own speed: neither silent nor at the earlier replay's speed
+
+**Issues**: ad-j1k (replay opened during a call).
 
 **Notes**: Shake, ⌘I or the ⋯ menu reports a bug (BugKit's dialog, with the last 20 s as a WAV); dictation is off,
 since it would take over the audio session. The session is `.playAndRecord` in `.measurement` mode: no automatic
