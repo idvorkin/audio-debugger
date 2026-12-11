@@ -149,3 +149,16 @@ func aPendingBufferPreservesARealStall(alreadyReported: Bool) {
     #expect(watch.receive(zeros, at: 1.5) == [.init(to: .zeros(seconds: 0.01), lasted: 1.5)])
     #expect(watch.receive([0.001], at: 2) == [.init(to: .sound, lasted: 0.01)])
 }
+
+@Test func aBufferFromBeforeTheWatchStartedDoesNotAffectIt() {
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 20.030)
+    let oldZeros = [Float](repeating: 0, count: 47_999)
+    #expect(watch.check(at: 20.040, arrived: 20) == nil)
+    #expect(watch.receive(oldZeros, at: 20).isEmpty)
+    #expect(watch.check(at: 21.010, arrived: 20) == nil)
+    #expect(watch.signal == .sound)
+
+    #expect(watch.receive([0], at: 21.010).isEmpty)
+    #expect(watch.signal == .sound)
+    #expect(watch.check(at: 22.010) == .init(to: .stalled(seconds: 1), lasted: nil))
+}

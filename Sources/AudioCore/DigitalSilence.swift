@@ -112,7 +112,7 @@ public struct MicSignalWatch: Sendable {
 
     public mutating func receive<C: BidirectionalCollection>(_ buffer: C, at now: Double) -> [Change]
     where C.Element == Float {
-        guard !buffer.isEmpty else { return [] }
+        guard now >= newest, !buffer.isEmpty else { return [] }
         var changes: [Change] = []
         if let change = check(at: now) { changes.append(change) }
         newest = now

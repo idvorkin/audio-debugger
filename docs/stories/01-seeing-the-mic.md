@@ -204,6 +204,7 @@ zeros at any volume, and the line said so. Buffers coming back still silent (ad-
 that waits for the lock is no stall (ad-qmj, 0a96259): host tests cover on-time and late arrivals waiting for intake.
 `just app` and `just ios-build` pass for 0a96259. Live recovery, route attribution, the report's context and the
 Jieli receiver itself remain to verify (run, Igor).
+The ad-qmj review follow-up adds host coverage for a buffer that arrives before a fresh silence watch starts.
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
 every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
 the same signature on 2026-12-08 (context-grabber#1698).
@@ -258,6 +259,11 @@ transmitter or the cable instead of my voice or the room.
   - Given iOS uses an input other than the mic I picked
   - When the open input sends digital silence
   - Then the red line, the session log and the report's silence field name that input and its device id
+- Scenario: A buffer is queued when the silence watch starts
+  - Given the app starts watching a mic after opening it or switching inputs
+  - When it takes in a buffer that arrived before the watch started
+  - Then the buffer contributes no samples to the watch's zero run
+  - And the first gap is measured from when the watch started
 - Scenario: The line goes with the report
   - Given the silence line is showing
   - When I save a bug report (⌘I)
