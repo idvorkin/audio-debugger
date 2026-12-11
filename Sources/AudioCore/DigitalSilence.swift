@@ -85,6 +85,9 @@ public struct MicSignalWatch: Sendable {
     private let rate: Double
     private var newest: Double
     private var zeros = ZeroRun()
+    /// ad-2vu: whether a sample that is not zero has arrived since the mic went silent or stalled. Until one does, a
+    /// short zero run is still silence, so buffers that resume all zero are never logged as sound coming back.
+    private var heardSinceTrouble = true
 
     public struct Change: Equatable, Sendable {
         public let to: MicSignal
@@ -100,7 +103,7 @@ public struct MicSignalWatch: Sendable {
     public mutating func check(at now: Double) -> Change? {
         let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: now - newest)
         if case .stalled = next { zeros = ZeroRun() }
-        return update(next)
+        return judge(next)
     }
 
     public mutating func receive<C: BidirectionalCollection>(_ buffer: C, at now: Double) -> [Change]
@@ -115,21 +118,34 @@ public struct MicSignalWatch: Sendable {
             let sound = remaining.firstIndex(where: { $0 != 0 })
         {
             zeros.feed(remaining[..<sound])
-            if let change = update(MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: 0)) {
+            if let change = judge(MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: 0)) {
                 changes.append(change)
             }
             zeros = ZeroRun()
+            heardSinceTrouble = true
             if let change = update(.sound) { changes.append(change) }
             remaining = remaining[remaining.index(after: sound)...]
         }
+        if remaining.contains(where: { $0 != 0 }) { heardSinceTrouble = true }
         zeros.feed(remaining)
-        if let change = update(MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: 0)) {
+        if let change = judge(MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: 0)) {
             changes.append(change)
         }
         return changes
     }
 
+    /// Sound only once a sample that is not zero has been heard since the trouble began; until then, silence counted
+    /// from the run so far.
+    private mutating func judge(_ reading: MicSignal) -> Change? {
+        var next = reading
+        if next == .sound, signal != .sound, !heardSinceTrouble {
+            next = .zeros(seconds: rate > 0 ? Double(zeros.samples) / rate : 0)
+        }
+        return update(next)
+    }
+
     private mutating func update(_ next: MicSignal) -> Change? {
+        if next != .sound { heardSinceTrouble = false }
         defer { signal = next }
         if next.sameKind(as: signal) { return nil }
         return Change(to: next, lasted: signal.seconds)
