@@ -103,9 +103,11 @@ public struct MicSignalWatch: Sendable {
     /// `arrived` is when the newest buffer came, if one came that is not yet received (ad-qmj): stamped on arrival,
     /// then waiting for the lock this check holds. The gap counts to it, so the wait can't fake a stall.
     public mutating func check(at now: Double, arrived: Double = -.infinity) -> Change? {
-        let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: now - max(newest, arrived))
-        if case .stalled = next { zeros = ZeroRun() }
-        return judge(next)
+        let gap = (arrived > newest ? arrived : now) - newest
+        let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: gap)
+        guard case .stalled = next else { return nil }
+        zeros = ZeroRun()
+        return update(next)
     }
 
     public mutating func receive<C: BidirectionalCollection>(_ buffer: C, at now: Double) -> [Change]

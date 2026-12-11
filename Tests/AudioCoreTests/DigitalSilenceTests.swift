@@ -131,3 +131,21 @@ import Testing
     // An arrival older than the newest buffer taken in changes nothing: a real gap is still a stall.
     #expect(watch.check(at: 3, arrived: 1.5) == .init(to: .stalled(seconds: 1.25), lasted: 1))
 }
+
+@Test(arguments: [false, true])
+func aPendingBufferPreservesARealStall(alreadyReported: Bool) {
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    #expect(watch.receive([0.001], at: 0).isEmpty)
+    if alreadyReported {
+        #expect(watch.check(at: 1.25) == .init(to: .stalled(seconds: 1.25), lasted: nil))
+    }
+    let expectedChange: MicSignalWatch.Change? = alreadyReported ? nil : .init(to: .stalled(seconds: 1.5), lasted: nil)
+    #expect(watch.check(at: 1.505, arrived: 1.5) == expectedChange)
+    #expect(watch.signal == .stalled(seconds: 1.5))
+    #expect(watch.check(at: 2.75, arrived: 1.5) == nil)
+    #expect(watch.signal == .stalled(seconds: 1.5))
+
+    let zeros = [Float](repeating: 0, count: 480)
+    #expect(watch.receive(zeros, at: 1.5) == [.init(to: .zeros(seconds: 0.01), lasted: 1.5)])
+    #expect(watch.receive([0.001], at: 2) == [.init(to: .sound, lasted: 0.01)])
+}

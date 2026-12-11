@@ -155,11 +155,13 @@ final class Capture: @unchecked Sendable {
 
     /// On the source's own thread.
     private func ingest(_ samples: UnsafeBufferPointer<Float>, from token: Int) {
-        let clipped = samples.reduce(0) { $0 + (abs($1) >= 0.999 ? 1 : 0) }
         // The buffer's one timestamp (ad-qmj): taken on arrival, before the wait for `buffers`, and recorded where a
         // check holding `buffers` sees it.
         let now = ProcessInfo.processInfo.systemUptime
-        arrival.withLock { $0 = Arrival(sourceToken: token, at: now) }
+        if monitorSignal {
+            arrival.withLock { $0 = Arrival(sourceToken: token, at: now) }
+        }
+        let clipped = samples.reduce(0) { $0 + (abs($1) >= 0.999 ? 1 : 0) }
         buffers.withLock {
             guard $0.running else { return }
             $0.ring.write(samples)
