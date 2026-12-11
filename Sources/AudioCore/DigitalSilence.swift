@@ -100,8 +100,8 @@ public struct MicSignalWatch: Sendable {
         newest = openedAt
     }
 
-    /// `arrived` is when the newest buffer came, if one came that is not yet received (ad-qmj): stamped on arrival,
-    /// then waiting for the lock this check holds. The gap counts to it, so the wait can't fake a stall.
+    /// A published arrival newer than the watch's baseline ends the gap used for stall detection.
+    /// Only intake can change a stalled signal to silence or sound.
     public mutating func check(at now: Double, arrived: Double = -.infinity) -> Change? {
         let gap = (arrived > newest ? arrived : now) - newest
         let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: gap)
@@ -110,6 +110,7 @@ public struct MicSignalWatch: Sendable {
         return update(next)
     }
 
+    /// Ignores buffers stamped before the watch's current baseline, which starts at `openedAt`.
     public mutating func receive<C: BidirectionalCollection>(_ buffer: C, at now: Double) -> [Change]
     where C.Element == Float {
         guard now >= newest, !buffer.isEmpty else { return [] }

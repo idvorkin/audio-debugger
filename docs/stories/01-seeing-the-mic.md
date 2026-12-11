@@ -202,9 +202,9 @@ short-lived incidents and runs interrupted by a buffer gap; on merged main 238ba
 showed the line at 1 s and `just ios-build` passes. With the Mac's screen locked the built-in mic itself sends exact
 zeros at any volume, and the line said so. Buffers coming back still silent (ad-2vu, b6a7189): host test. A buffer
 that waits for the lock is no stall (ad-qmj, 0a96259): host tests cover on-time and late arrivals waiting for intake.
-`just app` and `just ios-build` pass for 0a96259. Live recovery, route attribution, the report's context and the
-Jieli receiver itself remain to verify (run, Igor).
-The ad-qmj review follow-up adds host coverage for a buffer that arrives before a fresh silence watch starts.
+`just app` and `just ios-build` pass for 0a96259. Review follow-up b185422 adds a host regression for a buffer
+that arrives before a fresh silence watch's baseline. Live recovery, route attribution, the report's context and
+the Jieli receiver itself remain to verify (run, Igor).
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
 every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
 the same signature on 2026-12-08 (context-grabber#1698).
