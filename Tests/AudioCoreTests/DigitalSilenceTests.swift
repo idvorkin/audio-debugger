@@ -70,14 +70,31 @@ import Testing
     for tenth in 1..<10 {
         #expect(watch.receive(zeros, at: Double(tenth) / 10).isEmpty)
     }
+    // ad-2vu: the buffers that end the stall are still all zero, so this is silence counted afresh, not sound back.
     #expect(
         watch.receive(zeros, at: 2.9)
-            == [.init(to: .stalled(seconds: 2), lasted: nil), .init(to: .sound, lasted: 2)])
-    #expect(watch.signal == .sound)
-    for tenth in 30..<38 {
+            == [.init(to: .stalled(seconds: 2), lasted: nil), .init(to: .zeros(seconds: 0.1), lasted: 2)])
+    for tenth in 30..<39 {
         #expect(watch.receive(zeros, at: Double(tenth) / 10).isEmpty)
     }
-    #expect(watch.receive(zeros, at: 3.8) == [.init(to: .zeros(seconds: 1), lasted: nil)])
+    #expect(watch.signal == .zeros(seconds: 1))
+    #expect(watch.receive([0.001], at: 3.9) == [.init(to: .sound, lasted: 1)])
+}
+
+@Test func silenceUnderASecondAfterTroubleIsNeverSoundBack() {
+    // ad-2vu: a polled stall, then zero buffers and timer checks in between: no mic_audio_back until a non-zero sample.
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0)
+    #expect(watch.check(at: 1.5) == .init(to: .stalled(seconds: 1.5), lasted: nil))
+    let zeros = [Float](repeating: 0, count: 480)
+    #expect(watch.receive(zeros, at: 2) == [.init(to: .zeros(seconds: 0.01), lasted: 2)])
+    #expect(watch.check(at: 2.05) == nil)
+    #expect(watch.receive(zeros, at: 2.1).isEmpty)
+    #expect(watch.check(at: 2.15) == nil)
+    #expect(watch.signal == .zeros(seconds: 0.02))
+    #expect(watch.receive([0, 0, 0.2, 0], at: 2.2) == [.init(to: .sound, lasted: 0.02)])
+    #expect(watch.signal == .sound)
+    // Once sound is back, a short zero run is a pause again, not silence.
+    #expect(watch.receive(zeros, at: 2.3).isEmpty)
 }
 
 @Test func theWatchRecordsAZeroRunThatEndsInsideABuffer() {
