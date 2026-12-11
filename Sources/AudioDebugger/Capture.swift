@@ -37,11 +37,11 @@ final class Capture: @unchecked Sendable {
             for change in changes { log(change) }
         }
 
-        /// `arrival` is the newest buffer's stamp, taken before the ring lock (ad-qmj): one from this source that is
-        /// still waiting for the lock counts as arrived.
-        mutating func check(at now: TimeInterval, arrival: Arrival) {
-            let arrived = arrival.sourceToken == sourceToken ? arrival.at : -.infinity
-            if let change = watch.check(at: now, arrived: arrived) { log(change) }
+        /// `clock` is the time and the newest buffer's stamp, read together (ad-5ty): one from this source that is
+        /// still waiting for the ring lock counts as arrived (ad-qmj).
+        mutating func check(_ clock: Clock) {
+            let arrived = clock.arrival.sourceToken == sourceToken ? clock.arrival.at : -.infinity
+            if let change = watch.check(at: clock.now, arrived: arrived) { log(change) }
         }
 
         func message(for signal: MicSignal) -> String? {
@@ -79,6 +79,17 @@ final class Capture: @unchecked Sendable {
     /// Written on arrival, before `buffers` is taken, so a check holding `buffers` sees a buffer waiting for it.
     /// Taken inside `buffers`, never the other way round.
     private let arrival = OSAllocatedUnfairLock(initialState: Arrival())
+
+    /// The time and the newest arrival, read in one hold of `arrival` (ad-5ty): every arrival published before `now`
+    /// is in it, and none after.
+    private struct Clock {
+        let now: TimeInterval
+        let arrival: Arrival
+    }
+
+    private func clock() -> Clock {
+        arrival.withLock { Clock(now: ProcessInfo.processInfo.systemUptime, arrival: $0) }
+    }
     private let monitorSignal: Bool
     /// Called on the main queue when the source fails at runtime (the device went away, an interruption ended).
     var onFailure: (() -> Void)?
@@ -108,7 +119,6 @@ final class Capture: @unchecked Sendable {
         // reopen (iOS reopens on every route change and interruption) keeps the last 20 s, with a gap in them.
         let rate = source.sampleRate
         let capacity = replaySeconds * Int(rate)
-        let now = ProcessInfo.processInfo.systemUptime
         let route = monitorSignal ? Mics.input(for: mic) : nil
         buffers.withLock { b in
             if b.ring.capacity == capacity {
@@ -118,10 +128,12 @@ final class Capture: @unchecked Sendable {
                 b = Buffers(ring: RingBuffer(capacity: capacity), rate: rate)
             }
             if monitorSignal {
+                // ad-abi: the baseline is read here, under `buffers`, so a buffer the source sent before this point
+                // (and found stopped) is no newer than the baseline and never counts as waiting for intake.
                 b.diagnostic = Diagnostic(
                     sourceToken: token, requestedUID: mic.uid, rate: rate, name: route?.name ?? mic.name,
                     uid: route?.uid ?? mic.uid,
-                    watch: MicSignalWatch(rate: rate, openedAt: now))
+                    watch: MicSignalWatch(rate: rate, openedAt: clock().now))
             }
         }
         self.source = source
@@ -141,7 +153,7 @@ final class Capture: @unchecked Sendable {
     private func close() {
         current += 1
         buffers.withLock {
-            $0.diagnostic?.check(at: ProcessInfo.processInfo.systemUptime, arrival: arrival.withLock { $0 })
+            $0.diagnostic?.check(clock())
             $0.diagnostic = nil
         }
         source?.stop()
@@ -155,12 +167,15 @@ final class Capture: @unchecked Sendable {
 
     /// On the source's own thread.
     private func ingest(_ samples: UnsafeBufferPointer<Float>, from token: Int) {
-        // The buffer's one timestamp (ad-qmj): taken on arrival, before the wait for `buffers`, and recorded where a
-        // check holding `buffers` sees it.
-        let now = ProcessInfo.processInfo.systemUptime
-        if monitorSignal {
-            arrival.withLock { $0 = Arrival(sourceToken: token, at: now) }
-        }
+        // The buffer's one timestamp (ad-qmj): taken on arrival, before the wait for `buffers`, and published in the
+        // same hold of `arrival` (ad-5ty), so a check's clock never misses a stamp older than itself.
+        let now =
+            monitorSignal
+            ? arrival.withLock {
+                let now = ProcessInfo.processInfo.systemUptime
+                $0 = Arrival(sourceToken: token, at: now)
+                return now
+            } : ProcessInfo.processInfo.systemUptime
         let clipped = samples.reduce(0) { $0 + (abs($1) >= 0.999 ? 1 : 0) }
         buffers.withLock {
             guard $0.running else { return }
@@ -199,9 +214,11 @@ final class Capture: @unchecked Sendable {
         buffers.withLock { b in
             guard var diagnostic = b.diagnostic, diagnostic.requestedUID == requestedUID else { return }
             if diagnostic.uid != uid {
-                let now = ProcessInfo.processInfo.systemUptime
-                diagnostic.check(at: now, arrival: arrival.withLock { $0 })
-                diagnostic.watch = MicSignalWatch(rate: diagnostic.rate, openedAt: now)
+                // ad-6p7: one cutoff for both watches. A buffer stamped before it is the old input's (the new watch
+                // rejects it); one stamped after it is the new input's (the old watch's last check ignores it).
+                let cutoff = clock()
+                diagnostic.check(cutoff)
+                diagnostic.watch = MicSignalWatch(rate: diagnostic.rate, openedAt: cutoff.now)
             }
             diagnostic.name = name
             diagnostic.uid = uid
@@ -212,7 +229,7 @@ final class Capture: @unchecked Sendable {
     /// Story 024: what the open mic is delivering: sound, exact zeros, or no buffers.
     func signalMessage() -> String? {
         buffers.withLock { b in
-            b.diagnostic?.check(at: ProcessInfo.processInfo.systemUptime, arrival: arrival.withLock { $0 })
+            b.diagnostic?.check(clock())
             guard let diagnostic = b.diagnostic else { return nil }
             return diagnostic.message(for: diagnostic.watch.signal)
         }

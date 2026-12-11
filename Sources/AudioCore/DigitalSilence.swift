@@ -100,10 +100,13 @@ public struct MicSignalWatch: Sendable {
         newest = openedAt
     }
 
-    /// A published arrival newer than the watch's baseline ends the gap used for stall detection.
+    /// `arrived` is the newest buffer's arrival stamp, which may not be taken in yet (ad-qmj). One newer than the
+    /// watch's baseline ends the gap before it, and the gap since it counts on: a buffer still waiting for intake is
+    /// a few ms old, and one a second old was never taken in (ad-abi). One stamped after `now` came after this
+    /// check's cutoff, from whatever the mic became next (an iOS route switch), and is not this watch's (ad-6p7).
     /// Only intake can change a stalled signal to silence or sound.
     public mutating func check(at now: Double, arrived: Double = -.infinity) -> Change? {
-        let gap = (arrived > newest ? arrived : now) - newest
+        let gap = arrived > newest && arrived <= now ? max(arrived - newest, now - arrived) : now - newest
         let next = MicSignal(zeroSamples: zeros.samples, rate: rate, sinceLastBuffer: gap)
         guard case .stalled = next else { return nil }
         zeros = ZeroRun()

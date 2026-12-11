@@ -201,9 +201,11 @@ buffer gap resets the run, changes logged without screen polling, iOS names the 
 short-lived incidents and runs interrupted by a buffer gap; on merged main 238ba1a the volume-0 selftest again
 showed the line at 1 s and `just ios-build` passes. With the Mac's screen locked the built-in mic itself sends exact
 zeros at any volume, and the line said so. Buffers coming back still silent (ad-2vu, b6a7189): host test. A buffer
-that waits for the lock is no stall (ad-qmj, 0a96259): host tests cover on-time and late arrivals waiting for intake.
-`just app` and `just ios-build` pass for 0a96259. Review follow-up b185422 adds a host regression for a buffer
-that arrives before a fresh silence watch's baseline. Live recovery, route attribution, the report's context and
+that waits for the lock is no stall (ad-qmj, 0a96259): host test for an on-time arrival waiting for intake; `just
+app` and `just ios-build` pass for 0a96259. The late arrival after a real stall (0850bda) and a buffer from before a
+fresh watch's baseline (b185422): host tests; on b185422 lint, host, `just app`, `just ios-build` and a muted
+selftest with no `mic_stalled` pass. A buffer stamped after a check's own clock and an arrival never taken in
+(ad-6p7, ad-5ty, ad-abi, this commit): host tests. Live recovery, route attribution, the report's context and
 the Jieli receiver itself remain to verify (run, Igor).
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
 every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
@@ -264,6 +266,15 @@ transmitter or the cable instead of my voice or the room.
   - When it takes in a buffer that arrived before the watch started
   - Then the buffer contributes no samples to the watch's zero run
   - And the first gap is measured from when the watch started
+- Scenario: A buffer from the new input arrives as iOS switches inputs
+  - Given the old input's last buffer came just under a second ago
+  - When iOS switches inputs and a buffer from the new input arrives as the old input's watch is closed
+  - Then the old input is not reported as having sent no audio: a buffer that arrived after the switch belongs to
+    the new input, and counts toward its watch only
+- Scenario: A buffer that arrived but was never taken in
+  - Given a buffer arrived while the mic was being opened or closed, and the app never took it in
+  - When no further buffers come for a second
+  - Then the line says the mic has sent no audio, counting from that buffer's arrival
 - Scenario: The line goes with the report
   - Given the silence line is showing
   - When I save a bug report (⌘I)

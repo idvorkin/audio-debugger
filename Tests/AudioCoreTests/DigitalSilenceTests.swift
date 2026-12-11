@@ -162,3 +162,25 @@ func aPendingBufferPreservesARealStall(alreadyReported: Bool) {
     #expect(watch.signal == .sound)
     #expect(watch.check(at: 22.010) == .init(to: .stalled(seconds: 1), lasted: nil))
 }
+
+@Test func aBufferFromTheNewInputDoesNotStallTheOldInputsWatch() {
+    // ad-6p7, ad-5ty: the old input's last buffer came at 0; iOS switches inputs and the old watch is closed at
+    // 0.995 s, its cutoff. A buffer from the new input, stamped at 1.005 s, is after that cutoff: it is the new
+    // watch's, and the gap up to it is not the old input's stall.
+    var old = MicSignalWatch(rate: 48_000, openedAt: 0)
+    #expect(old.receive([0.001], at: 0).isEmpty)
+    #expect(old.check(at: 0.995, arrived: 1.005) == nil)
+    #expect(old.signal == .sound)
+    var new = MicSignalWatch(rate: 48_000, openedAt: 0.995)
+    #expect(new.receive([0.001], at: 1.005).isEmpty)
+    #expect(new.signal == .sound)
+}
+
+@Test func anArrivalNeverTakenInStopsBeingPending() {
+    // ad-abi: a buffer arrived at 0.75 s, after the watch's baseline, and was dropped (the mic was opening). Nothing
+    // else comes. Its stamp stays the newest arrival, but a second later it is no longer waiting for intake: the
+    // mic has sent nothing since it, and that is a stall counted from its arrival.
+    var watch = MicSignalWatch(rate: 48_000, openedAt: 0.5)
+    #expect(watch.check(at: 1.5, arrived: 0.75) == nil)
+    #expect(watch.check(at: 5, arrived: 0.75) == .init(to: .stalled(seconds: 4.25), lasted: nil))
+}
