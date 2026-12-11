@@ -177,7 +177,7 @@ func aPendingBufferPreservesARealStall(alreadyReported: Bool) {
 }
 
 @Test func anArrivalNeverTakenInStopsBeingPending() {
-    // ad-abi: a buffer arrived at 0.75 s, after the watch's baseline, and was dropped (the mic was opening). Nothing
+    // ad-abi: a buffer arrived at 0.75 s, after the watch's baseline, and intake dropped it (it was empty). Nothing
     // else comes. Its stamp stays the newest arrival, but a second later it is no longer waiting for intake: the
     // mic has sent nothing since it, and that is a stall counted from its arrival.
     var watch = MicSignalWatch(rate: 48_000, openedAt: 0.5)

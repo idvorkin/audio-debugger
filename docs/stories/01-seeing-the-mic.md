@@ -205,7 +205,7 @@ that waits for the lock is no stall (ad-qmj, 0a96259): host test for an on-time 
 app` and `just ios-build` pass for 0a96259. The late arrival after a real stall (0850bda) and a buffer from before a
 fresh watch's baseline (b185422): host tests; on b185422 lint, host, `just app`, `just ios-build` and a muted
 selftest with no `mic_stalled` pass. A buffer stamped after a check's own clock and an arrival never taken in
-(ad-6p7, ad-5ty, ad-abi, edbf3f8): host tests; `just app` and `just ios-build` pass. Live recovery, route attribution, the report's context and
+(ad-6p7, ad-5ty, ad-abi, 22ea599): host tests; `just app` and `just ios-build` pass. Live recovery, route attribution, the report's context and
 the Jieli receiver itself remain to verify (run, Igor).
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
 every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
@@ -272,7 +272,7 @@ transmitter or the cable instead of my voice or the room.
   - Then the old input is not reported as having sent no audio: a buffer that arrived after the switch belongs to
     the new input, and counts toward its watch only
 - Scenario: A buffer that arrived but was never taken in
-  - Given a buffer arrived while the mic was being opened or closed, and the app never took it in
+  - Given a buffer arrived after the watch started, and the app dropped it without taking it in (an empty buffer)
   - When no further buffers come for a second
   - Then the line says the mic has sent no audio, counting from that buffer's arrival
 - Scenario: The line goes with the report
