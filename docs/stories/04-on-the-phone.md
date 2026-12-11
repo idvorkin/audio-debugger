@@ -6,6 +6,8 @@
 stacked for a phone held upright, the Mac's layout on an iPad, every action a tap.
 **Status**: Done on the simulator (d4f3b8c; 9faf87a and 1b69ef5 recover from interruptions; ios-selftest: live,
 replay, pause, seek, toggles, restart, a report with its WAV). On the phone: pending Igor's go for a deploy.
+Replay opened during a call: e084072 (ad-j1k; host tests reproduce it, red before the fix; `just selftest 6
+MacBook` replay, pause, seek, restart and output switch unchanged; `just ios-build`. The call itself is phone-only).
 **Why**: "Lets build the iOS version of this too".
 
 **Use Case**: As Igor, I want the audio debugger on my phone, so that I can check a mic (the phone's own, a headset,
@@ -25,6 +27,12 @@ a USB receiver) when the Mac is not with me.
   - Given an iPad with a hardware keyboard
   - When I press the Mac's keys (Space, R, N, ←)
   - Then they do what they do on the Mac
+- Scenario: Replay opened during a call
+  - Given I tapped "▶ 20s" while a call held the audio, after the mic's rate changed, and the call has ended
+  - When I tap Play
+  - Then the clip plays, at its own speed: neither silent nor at the earlier replay's speed
+
+**Issues**: ad-j1k (replay opened during a call).
 
 **Notes**: Shake, ⌘I or the ⋯ menu reports a bug (BugKit's dialog, with the last 20 s as a WAV); dictation is off,
 since it would take over the audio session. The session is `.playAndRecord` in `.measurement` mode: no automatic

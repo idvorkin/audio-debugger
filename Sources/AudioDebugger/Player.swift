@@ -16,7 +16,8 @@ final class Player {
 
     private let state = OSAllocatedUnfairLock(initialState: State())
     private var engine: AVAudioEngine?
-    private var engineRate: Double = 0
+    /// ad-j1k: the clip's rate, remembered before the engine starts, so a start a call refused rebuilds at it.
+    private var rates = ReplayEngine()
     private var configObserver: NSObjectProtocol?
     var muted = false {
         didSet { engine?.mainMixerNode.outputVolume = muted ? 0 : 1 }
@@ -26,9 +27,9 @@ final class Player {
     /// engine on the same transport, so the replay carries on where it was, on the new output.
     var outputDevice: AudioDeviceID? {
         didSet {
-            guard outputDevice != oldValue, engine != nil, engineRate > 0 else { return }
+            guard outputDevice != oldValue, engine != nil, let rate = rates.rebuild else { return }
             do {
-                try makeEngine(sampleRate: engineRate)
+                try makeEngine(sampleRate: rate)
             } catch {
                 Log.replay.error("output switch failed: \(String(describing: error), privacy: .public)")
             }
@@ -51,8 +52,8 @@ final class Player {
             }
         }
         old = []  // released here, outside the lock
-        if engine == nil || engineRate != sampleRate || engine?.isRunning == false {
-            try makeEngine(sampleRate: sampleRate)
+        if let rate = rates.load(sampleRate: sampleRate, running: engine?.isRunning == true) {
+            try makeEngine(sampleRate: rate)
         }
     }
 
@@ -75,7 +76,7 @@ final class Player {
         state.withLock { swap(&old, &$0) }
         old = State()  // released outside the lock
         stopEngine()
-        engineRate = 0  // closed on purpose: `resume` must not bring it back
+        rates.close()  // closed on purpose: `resume` must not bring it back
     }
 
     /// An interruption (a call, Siri, an alarm) stops the engine and nothing restarts it; without this, Play would
@@ -83,10 +84,10 @@ final class Player {
     /// A rebuild that failed (pressed while the interruption still holds the session) leaves no engine, so the next
     /// press tries again. The transport is paused first: the interruption stopped the sound, so Play must play.
     private func resume() {
-        guard engine?.isRunning != true, engineRate > 0 else { return }
+        guard let rate = rates.resume(running: engine?.isRunning == true) else { return }
         state.withLock { $0.transport.pause() }
         do {
-            try makeEngine(sampleRate: engineRate)
+            try makeEngine(sampleRate: rate)
             Log.replay.info("playback engine was stopped; rebuilt")
         } catch {
             Log.replay.error("playback engine rebuild failed: \(String(describing: error), privacy: .public)")
@@ -139,9 +140,10 @@ final class Player {
         configObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main
         ) { [weak self, weak engine] _ in
-            guard let self, let engine, engine === self.engine, !engine.isRunning else { return }
+            guard let self, let engine, engine === self.engine, !engine.isRunning, let rate = self.rates.rebuild
+            else { return }
             do {
-                try self.makeEngine(sampleRate: self.engineRate)
+                try self.makeEngine(sampleRate: rate)
                 Log.replay.info("output changed; playback engine rebuilt")
             } catch {
                 Log.replay.error("output changed; rebuild failed: \(String(describing: error), privacy: .public)")
@@ -150,7 +152,6 @@ final class Player {
         engine.prepare()
         try engine.start()
         self.engine = engine
-        engineRate = sampleRate
         #if os(macOS)
         // Story 020: read back where the engine really plays, so the log shows a switch took (or didn't).
         var playing = AudioDeviceID(0)
