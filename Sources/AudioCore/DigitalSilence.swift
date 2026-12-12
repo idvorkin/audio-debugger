@@ -160,6 +160,44 @@ public struct MicSignalWatch: Sendable {
     }
 }
 
+/// The open mic as the red line names it: what it is delivering, read from its watch, and which input it is.
+public struct MicSignalReading: Equatable, Sendable {
+    public let signal: MicSignal
+    public let mic: String
+    public let uid: String
+    public let rate: Double
+
+    public init(signal: MicSignal, mic: String, uid: String, rate: Double) {
+        self.signal = signal
+        self.mic = mic
+        self.uid = uid
+        self.rate = rate
+    }
+
+    public var message: String? { signal.message(mic: mic, uid: uid, rate: rate) }
+}
+
+/// ad-8fq: the red line under the mic bar, kept from the readings the 30 Hz timer takes.
+public struct MicSignalLine: Sendable {
+    public private(set) var text: String?
+
+    public init() {}
+
+    /// Takes the newest reading (nil: no mic open); true when `text` changed, so the screen has something new to
+    /// draw. Off screen (the iPhone app in the background) the reading is neither formatted nor kept: the line is
+    /// redrawn from the reading of the moment the app is back. `format` makes the line's text from a reading.
+    public mutating func update(
+        _ reading: MicSignalReading?, onScreen: Bool,
+        format: (MicSignalReading) -> String? = { $0.message }
+    ) -> Bool {
+        guard onScreen else { return false }
+        let next = reading.flatMap(format)
+        guard next != text else { return false }
+        text = next
+        return true
+    }
+}
+
 extension MicSignal {
     var seconds: Double? {
         switch self {

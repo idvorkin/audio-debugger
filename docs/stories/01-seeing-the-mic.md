@@ -206,7 +206,9 @@ app` and `just ios-build` pass for 0a96259. The late arrival after a real stall 
 fresh watch's baseline (b185422): host tests; on b185422 lint, host, `just app`, `just ios-build` and a muted
 selftest with no `mic_stalled` pass. A buffer stamped after a check's own clock and an arrival never taken in
 (ad-6p7, ad-5ty, ad-abi, 22ea599): host tests; `just app`, `just ios-build` and a muted selftest with no
-`mic_stalled` pass. Live recovery, route attribution, the report's context and the Jieli receiver itself remain to
+`mic_stalled` pass. The line is not formatted or changed while the phone app is in the background (ad-8fq,
+cbdb284): host test; `just app`, `just ios-build` and a muted selftest (`silence none`) pass; the background itself
+is the phone's to show. Live recovery, route attribution, the report's context and the Jieli receiver itself remain to
 verify (run, Igor).
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
 every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
@@ -276,6 +278,12 @@ transmitter or the cable instead of my voice or the room.
   - Given a buffer arrived after the watch started, and the app dropped it without taking it in (an empty buffer)
   - When no further buffers come for a second
   - Then the line says the mic has sent no audio, counting from that buffer's arrival
+- Scenario: The phone in the background
+  - Given the iPhone app is in the background, capturing, while the mic sends digital silence or no buffers
+  - When it stays there
+  - Then the session log still records `mic_zeros` or `mic_stalled` when the trouble begins and `mic_audio_back`
+    when it ends, but the line is neither written nor updated while nothing is on screen
+  - And when the app comes back to the screen, the line shows the trouble as it stands then
 - Scenario: The line goes with the report
   - Given the silence line is showing
   - When I save a bug report (⌘I)

@@ -184,3 +184,43 @@ func aPendingBufferPreservesARealStall(alreadyReported: Bool) {
     #expect(watch.check(at: 1.5, arrived: 0.75) == nil)
     #expect(watch.check(at: 5, arrived: 0.75) == .init(to: .stalled(seconds: 4.25), lasted: nil))
 }
+
+@Test func theLineIsNotFormattedOrChangedOffScreen() {
+    // ad-8fq: the iPhone app in the background, a zero run going on: the 30 Hz timer still reads the watch (a stall
+    // is found only by polling), but nothing is on screen, so the line is neither formatted nor changed.
+    var line = MicSignalLine()
+    var formatted = 0
+    let format = { (reading: MicSignalReading) -> String? in
+        formatted += 1
+        return reading.message
+    }
+    let zeros = { (s: Double) in
+        MicSignalReading(signal: .zeros(seconds: s), mic: "USBAudio1.0", uid: "u", rate: 48_000)
+    }
+
+    var changed = line.update(zeros(1), onScreen: true, format: format)
+    #expect(changed)
+    let shown = line.text
+    #expect(shown?.hasPrefix("USBAudio1.0 is sending digital silence: exact zeros for 1 s") == true)
+    #expect(formatted == 1)
+
+    var changedOffScreen = 0
+    for tick in 1...90 {  // three seconds in the background
+        if line.update(zeros(1 + Double(tick) / 30), onScreen: false, format: format) { changedOffScreen += 1 }
+    }
+    #expect(changedOffScreen == 0)
+    #expect(formatted == 1)
+    #expect(line.text == shown)
+
+    // Back on screen: the line as it stands now.
+    changed = line.update(zeros(4), onScreen: true, format: format)
+    #expect(changed)
+    #expect(line.text?.contains("exact zeros for 4 s") == true)
+    #expect(formatted == 2)
+    // The same text again publishes nothing; no mic open clears it.
+    changed = line.update(zeros(4.5), onScreen: true, format: format)
+    #expect(!changed)
+    changed = line.update(nil, onScreen: true, format: format)
+    #expect(changed)
+    #expect(line.text == nil)
+}
