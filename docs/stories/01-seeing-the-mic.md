@@ -206,8 +206,8 @@ app` and `just ios-build` pass for 0a96259. The late arrival after a real stall 
 fresh watch's baseline (b185422): host tests; on b185422 lint, host, `just app`, `just ios-build` and a muted
 selftest with no `mic_stalled` pass. A buffer stamped after a check's own clock and an arrival never taken in
 (ad-6p7, ad-5ty, ad-abi, 22ea599): host tests; `just app`, `just ios-build` and a muted selftest with no
-`mic_stalled` pass. The line is not formatted or changed while the phone app is in the background (ad-8fq, this
-commit): host test; `just app`, `just ios-build` and a muted selftest (`silence none`) pass; the background itself
+`mic_stalled` pass. The line is not formatted or changed while the phone app is in the background (ad-8fq,
+cbdb284): host test; `just app`, `just ios-build` and a muted selftest (`silence none`) pass; the background itself
 is the phone's to show. Live recovery, route attribution, the report's context and the Jieli receiver itself remain to
 verify (run, Igor).
 **Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
