@@ -298,8 +298,16 @@ final class AppModel {
     private func setOpened(_ o: (mic: Mic, rate: Double)?) {
         opened = o
         if o == nil { floor = NoiseFloor() }
+        silenceLine = MicSignalLine()
         silenceError = nil
         refreshInput()
+    }
+
+    /// Story 024's red line; ad-8fq: formatted and published only while on screen, and only when its text changes.
+    private var silenceLine = MicSignalLine()
+
+    private func showSilence(_ reading: MicSignalReading?) {
+        if silenceLine.update(opened == nil ? nil : reading, onScreen: onScreen) { silenceError = silenceLine.text }
     }
 
     /// The line under the mic bar from the open mic and the route as it stands; logged when its text changes.
@@ -307,7 +315,7 @@ final class AppModel {
         let next = opened.map { o in
             let route = Mics.input(for: o.mic)
             if let route { capture.updateSignalInput(for: o.mic.uid, name: route.name, uid: route.uid) }
-            silenceError = capture.signalMessage()
+            showSilence(capture.signalReading())
             return InputFormat(
                 name: route?.name ?? o.mic.name, rate: o.rate, callMode: route?.callMode ?? o.mic.isBluetooth)
         }
@@ -338,8 +346,8 @@ final class AppModel {
     var onScreen = true
 
     private func tick() {
-        let warning = capture.signalMessage()
-        silenceError = opened == nil ? nil : warning
+        // Read every tick, on screen or not: a stall is found only by polling, and the read logs it (ad-8fq).
+        showSilence(capture.signalReading())
         guard onScreen else { return }
         let snap = capture.snapshot()
         let window = snap.scope

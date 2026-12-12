@@ -226,12 +226,13 @@ final class Capture: @unchecked Sendable {
         }
     }
 
-    /// Story 024: what the open mic is delivering: sound, exact zeros, or no buffers.
-    func signalMessage() -> String? {
+    /// Story 024: what the open mic is delivering (sound, exact zeros, or no buffers) and which input it is. The check
+    /// logs a change even off screen; the caller makes the line's text, and only while it is shown (ad-8fq).
+    func signalReading() -> MicSignalReading? {
         buffers.withLock { b in
             b.diagnostic?.check(clock())
-            guard let diagnostic = b.diagnostic else { return nil }
-            return diagnostic.message(for: diagnostic.watch.signal)
+            guard let d = b.diagnostic else { return nil }
+            return MicSignalReading(signal: d.watch.signal, mic: d.name, uid: d.uid, rate: d.rate)
         }
     }
 }
