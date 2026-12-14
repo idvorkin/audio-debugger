@@ -12,7 +12,7 @@ packages:
   BugKit:  # same ref as Package.swift; `just ios-project` copies the root Package.resolved in, so both apps build
     # the same pinned revision
     url: https://github.com/idvorkin/bug-kit
-    exactVersion: 0.4.12
+    exactVersion: 0.4.13
 targets:
   AudioDebuggerPhone:
     type: application
@@ -34,8 +34,11 @@ targets:
         basedOnDependencyAnalysis: false
       # What's new, as `just app` bundles it, from BugKit's script in SwiftPM's checkout.
       - name: What's new
+        # BUILD_DIR is nested differently for builds and archives (`just ota`), so find the checkout above it.
         script: |
-          bash "$BUILD_DIR/../../SourcePackages/checkouts/bug-kit/scripts/whats-new.sh" \
+          d="$BUILD_DIR"
+          while [ "$d" != / ] && [ ! -d "$d/SourcePackages/checkouts/bug-kit/scripts" ]; do d=$(dirname "$d"); done
+          bash "$d/SourcePackages/checkouts/bug-kit/scripts/whats-new.sh" \
             "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/whats-new.json" --repo "$SRCROOT/.." \
             --base-url "https://github.com/idvorkin/audio-debugger/blob/main/docs/stories/" >/dev/null || true
         basedOnDependencyAnalysis: false
@@ -78,6 +81,8 @@ targets:
         # BugKit's About; the justfile passes BUGKIT_COMMIT (the full commit, "-dirty" too) on every build.
         BugKitCommit: $(BUGKIT_COMMIT)
         BugKitRepositoryURL: https://github.com/idvorkin/audio-debugger
+        # Story 025: the Cockpit whose /builds the Updates row and the automatic check read (Larry's, over Tailscale).
+        BugKitCockpitURL: https://c-5004.squeaker-teeth.ts.net
         NSMicrophoneUsageDescription: Audio Debugger shows and replays what your microphone hears. Audio stays on this device unless you send a bug report.
         # The always-on 20 s replay keeps capturing while another app is on screen.
         UIBackgroundModes: [audio]

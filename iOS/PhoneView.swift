@@ -64,8 +64,12 @@ struct PhoneView: View {
         }
         .sheet(isPresented: Binding(get: { model.showAbout }, set: { model.showAbout = $0 })) {
             NavigationStack {
-                Form { BugKitAboutLink() }
-                    .toolbar { Button("Done") { model.showAbout = false } }
+                Form {
+                    BugKitAboutLink()
+                    // Story 025: this build against the Cockpit's builds (BugKitCockpitURL in iOS/project.yml).
+                    BugKitUpdatesLink(logger: SessionLog.shared.bugLogger)
+                }
+                .toolbar { Button("Done") { model.showAbout = false } }
             }
         }
         // An iPad's hardware keyboard: the Mac's bare keys (Keys.swift). Sheets take focus, so a bug note's typing
