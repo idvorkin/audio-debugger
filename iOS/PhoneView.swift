@@ -69,7 +69,7 @@ struct PhoneView: View {
                     // Story 025: this build against the Cockpit's builds (BugKitCockpitURL in iOS/project.yml).
                     BugKitUpdatesLink(logger: SessionLog.shared.bugLogger)
                 }
-                    .toolbar { Button("Done") { model.showAbout = false } }
+                .toolbar { Button("Done") { model.showAbout = false } }
             }
         }
         // An iPad's hardware keyboard: the Mac's bare keys (Keys.swift). Sheets take focus, so a bug note's typing
