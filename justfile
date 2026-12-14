@@ -34,6 +34,9 @@ lint:
     swift format lint --strict -r {{swift_files}}
     swiftlint lint --strict --quiet
 
+# Every lint, then every host test: the whole host rung (chop-conventions ios-codev recipes.md).
+test-full: lint test
+
 # Build a release binary and wrap it into a signed app bundle (the microphone permission needs the bundle).
 app:
     #!/usr/bin/env bash
@@ -160,7 +163,7 @@ logs:
     log stream --predicate 'subsystem == "com.idvorkin.audiodebugger"' --level info
 
 # ---- iPhone and iPad (Xcode). Everything below is the build lane: run it under ~/tmp/agent/locks/build.lock, ----
-# ---- except ios-selftest, which builds nothing and shares the Mac's simulators by lock (with-simulator.sh).  ----
+# ---- except test-sim, which builds nothing and shares the Mac's simulators by lock (with-simulator.sh).      ----
 
 # Release on a device: in Debug, AudioCore's DSP is unoptimized (denoise + boost of a 5 s clip took 2.5 s on the
 # simulator, 15 ms in the Mac's release build).
@@ -218,11 +221,11 @@ _xcb:
 #
 # The selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`, made on first use), muted, then the
 # app's log. The simulator's mic is the Mac's default input. Shuts the simulator down however it ends.
-ios-selftest seconds="6":
+test-sim seconds="6":
     #!/usr/bin/env bash
     set -uo pipefail
     sim=audio-debugger-iphone
-    fail() { echo "ios-selftest FAILED: $*" >&2; exit 1; }
+    fail() { echo "test-sim FAILED: $*" >&2; exit 1; }
     [ -d "{{ios_sim_app}}" ] || fail "no simulator build: run just ios-build first, under build.lock"
     if ! xcrun simctl list devices available | grep -q "$sim ("; then
       type=$(xcrun simctl list devicetypes | grep -o 'com.apple.CoreSimulator.SimDeviceType.iPhone-17[^)]*' | head -1)
@@ -230,17 +233,17 @@ ios-selftest seconds="6":
     fi
     guard=.build/checkouts/bug-kit/scripts/with-simulator.sh
     swift package resolve >/dev/null && [ -f "$guard" ] || fail "no bug-kit checkout for with-simulator.sh"
-    bash "$guard" "$sim" --wait 600 -- just _ios-selftest-held {{seconds}}
+    bash "$guard" "$sim" --wait 600 -- just _test-sim-held {{seconds}}
     rc=$?
     [ $rc = 75 ] && fail "the simulator stayed busy for up to 20 minutes (with-simulator.sh's message is above)"
     exit $rc
 
 # The selftest's run on the booted simulator; with-simulator.sh calls it with SIM_UDID set.
-_ios-selftest-held seconds:
+_test-sim-held seconds:
     #!/usr/bin/env bash
     set -uo pipefail
     sim="$SIM_UDID" bundle=com.idvorkin.audiodebugger
-    fail() { echo "ios-selftest FAILED: $*" >&2; exit 1; }
+    fail() { echo "test-sim FAILED: $*" >&2; exit 1; }
     xcrun simctl install "$sim" "{{ios_sim_app}}" || fail "install"
     xcrun simctl privacy "$sim" grant microphone "$bundle" || fail "could not grant the microphone"
     start=$(date "+%Y-%m-%d %H:%M:%S")
@@ -260,16 +263,23 @@ _ios-selftest-held seconds:
     grep -q "selftest done" <<<"$log" || fail "the app ended before the script finished"
     grep -q "replay open true" <<<"$log" || fail "replay did not open"
 
-# Build, install and open the app on Igor's iPhone (or another UDID from `xcrun devicectl list devices`), then record
-# the deploy for the mac-driver. Takes the signing lock itself: wrap it in build.lock only.
-iphone device=iphone_udid:
-    @[ -n "{{device}}" ] || scripts/phone-udid.sh >/dev/null
-    @mkdir -p "$HOME/tmp/agent/locks"
-    @lockf -k -t 900 "$HOME/tmp/agent/locks/xcode-signing.lock" just _iphone-locked {{device}}; rc=$?; \
-      [ $rc = 75 ] && echo "error: no signing build: the signing lock was not free within 15 minutes" >&2; exit $rc
+# Takes the signing lock itself: wrap it in build.lock only. `phone` (the default) is Igor's iPhone; another device
+# is its UDID from `xcrun devicectl list devices` (an iPad's too).
+# Build, install and open the app on one device (phone or a UDID), then record the deploy for the mac-driver.
+device target="phone":
+    #!/usr/bin/env bash
+    case "{{target}}" in
+      phone) id="{{iphone_udid}}"; [ -n "$id" ] || { scripts/phone-udid.sh >/dev/null; exit 1; } ;;
+      ipad) echo "error: just device ipad: this repo keeps no iPad id; pass the iPad's UDID: just device <udid>" >&2; exit 64 ;;
+      *) id="{{target}}" ;;
+    esac
+    mkdir -p "$HOME/tmp/agent/locks"
+    lockf -k -t 900 "$HOME/tmp/agent/locks/xcode-signing.lock" just _device-locked "$id"; rc=$?
+    [ $rc = 75 ] && echo "error: no signing build: the signing lock was not free within 15 minutes" >&2
+    exit $rc
 
-# `just iphone` under the signing lock; not run by itself.
-_iphone-locked device:
+# `just device` under the signing lock; not run by itself.
+_device-locked device:
     #!/usr/bin/env bash
     set -uo pipefail
     just ios-project || exit 1
@@ -300,3 +310,17 @@ _iphone-locked device:
     grep -qE "10002|[Ll]ocked" <<<"$launch" && { echo "installed; the phone is locked: unlock it and open Audio Debugger"; exit 0; }
     echo "error: installed, but the launch failed" >&2
     exit 1
+
+# ---- Retired names (2026-12-14, ad-32n): each prints its new name and runs it. They go on or after 2027-01-14. ----
+
+# Renamed to `test-sim`.
+[private]
+ios-selftest seconds="6":
+    @echo "just ios-selftest: renamed to just test-sim" >&2
+    @just test-sim {{seconds}}
+
+# Renamed to `device` (`just device` for the iPhone, `just device <udid>` for another device).
+[private]
+iphone device=iphone_udid:
+    @echo "just iphone: renamed to just device" >&2
+    @just device {{device}}

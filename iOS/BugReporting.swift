@@ -15,7 +15,7 @@ extension AppModel {
             ? "Nothing leaves this device." : "Sent to your own iCloud for the Mac, with the last 20 s of audio."
         options.copySessionLog = true
         options.writeReportJSON = true
-        options.launchHookPrefix = "AUDIO"  // SIMCTL_CHILD_AUDIO_BUG="a|b" in `just ios-selftest`
+        options.launchHookPrefix = "AUDIO"  // SIMCTL_CHILD_AUDIO_BUG="a|b" in `just test-sim`
         let capture = capture
         return BugReporter(
             hooks: BugReporterHooks(

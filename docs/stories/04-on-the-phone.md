@@ -141,7 +141,7 @@ newest.
 **Acceptance Criteria**
 
 - Scenario: Default build number
-  - Given `just iphone`, Xcode or a simulator build
+  - Given `just device`, Xcode or a simulator build
   - When it builds from a full checkout without a build number override
   - Then its build number (CFBundleVersion) is the commit count
 - Scenario: Explicit build number

@@ -10,18 +10,25 @@ boost, spectrogram pixels, the mic choice and `MicController`'s open, fallback a
 
 ## Build
 
+The recipe names are the shared vocabulary every app uses
+([chop-conventions ios-codev recipes.md](https://github.com/idvorkin/chop-conventions/blob/main/skills/ios-codev/recipes.md)).
+`just iphone` and `just ios-selftest` were renamed to `device` and `test-sim` (2026-12-14); the old names print the
+new one and run it until 2027-01-14.
+
 | Command | What it does |
 |---|---|
 | `just test` | host tests for AudioCore, about two seconds |
 | `just fmt` / `just lint` | swift-format to the house style (`.swift-format`, magic-monitor-native's); lint adds SwiftLint (force unwraps, casts, tries). Run `just fmt` before committing |
+| `just test-full` | `lint`, then `test`: the whole host rung |
 | `just selftest [seconds] [mic]` | builds, opens the app hidden and **muted**, captures for `seconds`, scripts replay → pause → seek → toggles → restart, prints the log. `just selftest 6 MacBook` picks the built-in mic |
 | `just run` | release build wrapped into `build/Audio Debugger.app`, signed with the Apple Development identity, opened |
 | `just live-install` | symlinks `/Applications/Audio Debugger.app` to the build |
 | `just screenshots [mic]` | the README's `docs/live.png` and `docs/replay.png`: the app in the background (no focus taken), muted, ~15 s, captured with `screencapture -l` |
 | `just logs` / `just session-log` | the app's os log, streamed / the newest session log (JSON Lines, everything the app saw and did) |
 | `just ios-build` | generates `iOS/AudioDebuggerPhone.xcodeproj` from `iOS/project.yml` (xcodegen) and builds for the simulator; errors only, the full output in `build/ios/xcodebuild.log` |
-| `just ios-selftest [seconds]` | the selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`), muted; its mic is the Mac's default input. Builds nothing: run `just ios-build` first. Runs beside other repos' booted simulators (bug-kit's `with-simulator.sh`) |
-| `just iphone [udid]` | builds, signs, installs and opens on Igor's iPhone (or an iPad's UDID), then `record-deploy`. The iPhone's id is `DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (see "Device ids") |
+| `just test-sim [seconds]` | the selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`), muted; its mic is the Mac's default input. Builds nothing: run `just ios-build` first. Runs beside other repos' booted simulators (bug-kit's `with-simulator.sh`) |
+| `just device [phone\|udid]` | builds, signs, installs and opens on Igor's iPhone (`phone`, the default) or the device with that UDID (an iPad's too), then `record-deploy`. `just device ipad` fails: no iPad id is kept here. The iPhone's id is `DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (see "Device ids") |
+| `just ota` | this commit, development-signed, on the Cockpit's `/builds` page (bug-kit's `ota-build.sh`) |
 
 ## iPhone and iPad
 
@@ -31,18 +38,18 @@ AVAudioEngine input tap; no aggregate device on iOS, and it runs in the backgrou
 
 - **After changing anything in `Sources/AudioDebugger` outside `Mac/`, run `just ios-build` as well as `just app`.**
   iOS files may use `@State`; shared files may not.
-- **Device ids are never committed** (Igor, 2026-12-14): the repo is public. `just iphone` finds the phone by
+- **Device ids are never committed** (Igor, 2026-12-14): the repo is public. `just device` finds the phone by
   `DEVICE=<udid>` or a udid argument, else the gitignored `scripts/phone-udid.local` (this checkout's, else the main
   checkout's, so the lane's pinned worktree needs no copy); without one it stops before building and says how to
   name the phone (`xcrun devicectl list devices` shows the id). `just test` fails a branch that commits a device UDID
   (8 hex digits, a dash, 16 hex digits). The id was in the justfile until then; old commits keep it, because the
   history is not rewritten.
-- **Build lane.** Every `ios-*` and `iphone` recipe runs under `~/tmp/agent/locks/build.lock` with
-  `~/gits/mac-driver/bin/time-limit` (BUILD-TURN.md), from a worktree pinned to the commit. `iphone` takes the
-  signing lock itself: never wrap it in that lock again. `ios-selftest` is the exception: no build.lock around it, and it builds nothing (run `just ios-build` first, in the lane).
+- **Build lane.** Every `ios-*` and `device` recipe runs under `~/tmp/agent/locks/build.lock` with
+  `~/gits/mac-driver/bin/time-limit` (BUILD-TURN.md), from a worktree pinned to the commit. `device` takes the
+  signing lock itself: never wrap it in that lock again. `test-sim` is the exception: no build.lock around it, and it builds nothing (run `just ios-build` first, in the lane).
 - **The Mac's simulators are shared by lock** (bug-kit's rule, ad-egf; it replaced "one simulator at a time"): this
   repo boots only its own, `audio-debugger-iphone`, and only through bug-kit's `with-simulator.sh` (`just
-  ios-selftest` does), which holds its lock, waits for room under the Mac's cap and shuts it down after. Other repos'
+  test-sim` does), which holds its lock, waits for room under the Mac's cap and shuts it down after. Other repos'
   simulators (Context Grabber keeps one per build lane booted) are never yours to shut down; with-simulator.sh
   reclaims only an idle one no run holds. `just ios-build` builds for the simulator without booting any.
 - **The session is `.playAndRecord`, `.measurement`, `.mixWithOthers`**, configured once at launch: no automatic
