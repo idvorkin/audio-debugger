@@ -21,7 +21,7 @@ boost, spectrogram pixels, the mic choice and `MicController`'s open, fallback a
 | `just logs` / `just session-log` | the app's os log, streamed / the newest session log (JSON Lines, everything the app saw and did) |
 | `just ios-build` | generates `iOS/AudioDebuggerPhone.xcodeproj` from `iOS/project.yml` (xcodegen) and builds for the simulator; errors only, the full output in `build/ios/xcodebuild.log` |
 | `just ios-selftest [seconds]` | the selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`), muted; its mic is the Mac's default input. Builds nothing: run `just ios-build` first. Runs beside other repos' booted simulators (bug-kit's `with-simulator.sh`) |
-| `just iphone [udid]` | builds, signs, installs and opens on Igor's iPhone (or an iPad's UDID), then `record-deploy` |
+| `just iphone [udid]` | builds, signs, installs and opens on Igor's iPhone (or an iPad's UDID), then `record-deploy`. The iPhone's id is `DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (see "Device ids") |
 
 ## iPhone and iPad
 
@@ -31,6 +31,12 @@ AVAudioEngine input tap; no aggregate device on iOS, and it runs in the backgrou
 
 - **After changing anything in `Sources/AudioDebugger` outside `Mac/`, run `just ios-build` as well as `just app`.**
   iOS files may use `@State`; shared files may not.
+- **Device ids are never committed** (Igor, 2026-12-14): the repo is public. `just iphone` finds the phone by
+  `DEVICE=<udid>` or a udid argument, else the gitignored `scripts/phone-udid.local` (this checkout's, else the main
+  checkout's, so the lane's pinned worktree needs no copy); without one it stops before building and says how to
+  name the phone (`xcrun devicectl list devices` shows the id). `just test` fails a branch that commits a device UDID
+  (8 hex digits, a dash, 16 hex digits). The id was in the justfile until then; old commits keep it, because the
+  history is not rewritten.
 - **Build lane.** Every `ios-*` and `iphone` recipe runs under `~/tmp/agent/locks/build.lock` with
   `~/gits/mac-driver/bin/time-limit` (BUILD-TURN.md), from a worktree pinned to the commit. `iphone` takes the
   signing lock itself: never wrap it in that lock again. `ios-selftest` is the exception: no build.lock around it, and it builds nothing (run `just ios-build` first, in the lane).
