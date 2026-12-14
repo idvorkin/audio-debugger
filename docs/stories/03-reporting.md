@@ -61,7 +61,9 @@ exactly what I heard.
 
 **Summary**: `just selftest` opens its own instance of the app, reads only that instance's log and stops only that
 instance; the Audio Debugger Igor has open keeps running.
-**Status**: Planned (ad-eqd)
+**Status**: Done (3ee4a05, ad-eqd; selftest: `just selftest 6 MacBook` with a second instance open, which kept
+its PID and none of its lines reached the printed log; the stuck path, its deadline shortened, stopped only the
+self-test's PID and exited 1)
 **Why**: Fable review, 2026-12-14: the self-test quit every running Audio Debugger by name before it started, so an
 agent checking a change closed the app Igor was listening with.
 
