@@ -169,7 +169,7 @@ newest.
 the Updates row; every merge is published to /builds for it to offer.
 **Status**: `just ota` verified up to the copy (archive and development export with the App Store Connect key, build
 134 on the one bundle; copied to a trial folder only). The banner and the Updates row: BugKit 0.4.13, the iOS build
-compiles (generic iOS Simulator, BUILD SUCCEEDED); both are device checks, pending.
+compiles (generic iOS Simulator, BUILD SUCCEEDED); both are device checks, pending. Changed with BugKit 0.4.15: the banner and Updates offer and list only main's builds, ordered by build number, so a lane's branch build on the Cockpit is never offered (bug-kit bug-e2b); uploads of a commit not on main are named `-branch`.
 **Why**: Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one,
 I can install over the web" (bug-kit stories 035, 036, 048).
 
