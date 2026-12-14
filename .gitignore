@@ -3,7 +3,7 @@ build/
 .DS_Store
 .worktrees/
 
-# Igor's iPhone's hardware UDID for `just iphone` (scripts/phone-udid.sh); the repo is public, so it is never
+# Igor's iPhone's hardware UDID for `just device` (scripts/phone-udid.sh); the repo is public, so it is never
 # committed (Igor, 2026-12-14). `just test` fails a branch that commits a device UDID.
 scripts/phone-udid.local
 
