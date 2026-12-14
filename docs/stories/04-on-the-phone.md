@@ -168,8 +168,8 @@ newest.
 **Summary**: The app checks the Cockpit for a newer Audio Debugger build and offers it in a small banner; About has
 the Updates row; every merge is published to /builds for it to offer.
 **Status**: `just ota` verified up to the copy (archive and development export with the App Store Connect key, build
-134 on the one bundle; copied to a trial folder only). The banner and the Updates row: pending the BugKit bump in this
-PR; device check pending.
+134 on the one bundle; copied to a trial folder only). The banner and the Updates row: BugKit 0.4.13, the iOS build compiles (generic iOS
+Simulator, BUILD SUCCEEDED); both are device checks, pending.
 **Why**: Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one,
 I can install over the web" (bug-kit stories 035, 036, 048).
 
