@@ -171,8 +171,8 @@ ios_sim_app := "build/ios/Build/Products/Debug-iphonesimulator/Audio Debugger.ap
 iphone_udid := `scripts/phone-udid.sh 2>/dev/null || true`
 
 # Over the air: this commit, Release and development-signed with the App Store Connect key, on the Cockpit's /builds
-# page through bug-kit's shared ota-build.sh (bug-kit story 048): it generates the
-# project, archives with the build number set to the commit count, exports, checks the bundle and copies within a time
+# page through bug-kit's shared ota-build.sh (bug-kit story 048), from the pinned checkout so the uploader names
+# builds the way this app's BugKit filters them. It generates the project, archives with the build number set to the commit count, exports, checks the bundle and copies within a time
 # limit (75: the Cockpit or the lane was unavailable; 78: a signing credential needs a person). The key comes from
 # scripts/asc-key.local, else ~/.config/bug-kit/asc-key.local. It takes build.lock and xcode-signing.lock itself:
 # never wrap it in them. Every merge to main is published this way, so installed builds can offer the newer one.

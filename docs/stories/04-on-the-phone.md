@@ -169,10 +169,9 @@ newest.
 About lists newer main builds in descending build-number order. Every merge to main is published to /builds.
 **Status**: `just ota` verified up to the copy (archive and development export with the App Store Connect key, build
 134 on the one bundle; copied to a trial folder only). The banner and the Updates row: BugKit 0.4.13, the iOS build
-compiles (generic iOS Simulator, BUILD SUCCEEDED); both are device checks, pending.
-
-BugKit 0.4.15 adoption (`282ce37`, bug-kit bug-e2b) awaits simulator and device verification. Fresh checks and About
-filter to main. Rechecking the channel of saved banner offers still requires a BugKit fix.
+compiles (generic iOS Simulator, BUILD SUCCEEDED); both are device checks, pending. BugKit 0.4.15
+adoption (`282ce37`, bug-kit bug-e2b) awaits simulator and device verification. Fresh checks and About filter to main.
+Rechecking the channel of saved banner offers still requires a BugKit fix.
 **Why**: Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one,
 I can install over the web" (bug-kit stories 035, 036, 048).
 
