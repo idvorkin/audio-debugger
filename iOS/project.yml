@@ -34,8 +34,11 @@ targets:
         basedOnDependencyAnalysis: false
       # What's new, as `just app` bundles it, from BugKit's script in SwiftPM's checkout.
       - name: What's new
+        # BUILD_DIR is nested differently for builds and archives (`just ota`), so find the checkout above it.
         script: |
-          bash "$BUILD_DIR/../../SourcePackages/checkouts/bug-kit/scripts/whats-new.sh" \
+          d="$BUILD_DIR"
+          while [ "$d" != / ] && [ ! -d "$d/SourcePackages/checkouts/bug-kit/scripts" ]; do d=$(dirname "$d"); done
+          bash "$d/SourcePackages/checkouts/bug-kit/scripts/whats-new.sh" \
             "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/whats-new.json" --repo "$SRCROOT/.." \
             --base-url "https://github.com/idvorkin/audio-debugger/blob/main/docs/stories/" >/dev/null || true
         basedOnDependencyAnalysis: false
