@@ -191,3 +191,32 @@ debug with the newest build without going to the /builds page.
   - When `just ota` runs on it
   - Then /builds lists `audio-debugger-<sha8>.ipa`, development-signed, its build number the commit count and its
     What's new bundled
+
+## 027 — The phone build signs with the App Store Connect key
+
+**Summary**: `just iphone` signs with the Mac's App Store Connect key (BugKit 0.4.14's signing guard), so a phone
+build never depends on the Apple ID signed into Xcode, and the key's values never show in its output.
+**Status**: BugKit 0.4.14 pinned (Mac and iOS); `just test` (host). The keyed phone build itself is a device check,
+pending: the devices and the signing lock were held by another build.
+**Why**: Igor, 2026-12-14: every signed build must use the App Store Connect API key, so device builds never depend
+on the Apple ID signed into Xcode, which keeps getting wiped on this Mac (bug-kit story 029).
+**Issues**: ad-gla.
+
+**Use Case**: As Igor, I want the phone build to sign with the App Store Connect key, so that a wiped Xcode account
+never stops an agent from putting a build on my phone.
+
+**Acceptance Criteria**
+
+- Scenario: Signed with the key
+  - Given the Mac has the App Store Connect key and Xcode has no Apple ID signed in
+  - When `just iphone` runs
+  - Then the build signs, installs and opens on the phone without asking for the account
+- Scenario: The key stays private
+  - Given a phone build that signed with the key
+  - When I read its output or `build/ios/xcodebuild.log`
+  - Then the key's path and ids are not in it
+- Scenario: The account is lost anyway
+  - Given a build that asked for the Apple ID and found none
+  - When `just iphone` stops with 78
+  - Then its message says to sign in at Xcode › Settings › Accounts, and that the App Store Connect key signs without
+    the account

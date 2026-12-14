@@ -265,17 +265,21 @@ _iphone-locked device:
     #!/usr/bin/env bash
     set -uo pipefail
     just ios-project || exit 1
-    # bug-kit's signing guard: waits for an unlocked screen (a provisioning build on a locked Mac drops Igor's Apple
-    # ID); on "No Accounts" it returns 78: stop, never retry.
+    # bug-kit's signing guard, the pinned version's (resolved every time, so a stale checkout never runs). Since
+    # BugKit 0.4.14 (bug-kit story 029) it signs with the Mac's App Store Connect key (ASC_KEY_* in the environment,
+    # else ~/.config/bug-kit/asc-key.local), so the build never needs Xcode's Apple ID, and redacts the key's values
+    # from the output; BUGKIT_ASC_KEY=0 turns that off for one build. A keyed build starts locked or not; an unkeyed one
+    # waits for an unlocked screen. On "No Accounts" it returns 78: stop, never retry.
     guard=.build/checkouts/bug-kit/scripts/signing-guard.sh
-    [ -f "$guard" ] || swift package resolve >/dev/null || { echo "error: no bug-kit checkout for the signing guard" >&2; exit 1; }
+    swift package resolve >/dev/null && [ -f "$guard" ] || { echo "error: no bug-kit checkout for the signing guard" >&2; exit 1; }
     bash "$guard" xcodebuild -project iOS/AudioDebuggerPhone.xcodeproj -scheme AudioDebuggerPhone \
       -destination "platform=iOS,id={{device}}" -derivedDataPath build/ios -configuration Release \
       -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
       BUGKIT_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude='*')" build 2>&1 | just _xcb
     rc=${PIPESTATUS[0]}
     if [ "$rc" = 78 ]; then
-      echo "error: No Accounts: Xcode lost the Apple ID. Stop, don't retry; Igor signs in at Xcode › Settings › Accounts" >&2
+      echo "error: No Accounts: Xcode lost the Apple ID. Stop, don't retry; Igor signs in at Xcode › Settings › Accounts." >&2
+      echo "       The App Store Connect key in ~/.config/bug-kit/asc-key.local signs without the account (BugKit story 029)." >&2
       exit 78
     fi
     [ "$rc" = 0 ] && grep -q "BUILD SUCCEEDED" build/ios/xcodebuild.log || { echo "error: the iOS build failed" >&2; exit 1; }
