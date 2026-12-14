@@ -196,8 +196,8 @@ debug with the newest build without going to the /builds page.
 
 **Summary**: `just iphone` signs with the Mac's App Store Connect key (BugKit 0.4.14's signing guard), so a phone
 build never depends on the Apple ID signed into Xcode, and the key's values never show in its output.
-**Status**: BugKit 0.4.14 pinned (Mac and iOS); `just test` (host). The keyed phone build itself is a device check,
-pending: the devices and the signing lock were held by another build.
+**Status**: BugKit 0.4.14 pinned (Mac and iOS) in 8937267; `just test` (host). The keyed phone build itself is a device
+check, pending: the devices and the signing lock were held by another build.
 **Why**: Igor, 2026-12-14: every signed build must use the App Store Connect API key, so device builds never depend
 on the Apple ID signed into Xcode, which keeps getting wiped on this Mac (bug-kit story 029).
 **Issues**: ad-gla.
