@@ -171,7 +171,7 @@ ios_sim_app := "build/ios/Build/Products/Debug-iphonesimulator/Audio Debugger.ap
 iphone_udid := `scripts/phone-udid.sh 2>/dev/null || true`
 
 # Over the air: this commit, Release and development-signed with the App Store Connect key, on the Cockpit's /builds
-# page as audio-debugger-<sha8>.ipa, through bug-kit's shared ota-build.sh (bug-kit story 048): it generates the
+# page through bug-kit's shared ota-build.sh (bug-kit story 048): it generates the
 # project, archives with the build number set to the commit count, exports, checks the bundle and copies within a time
 # limit (75: the Cockpit or the lane was unavailable; 78: a signing credential needs a person). The key comes from
 # scripts/asc-key.local, else ~/.config/bug-kit/asc-key.local. It takes build.lock and xcode-signing.lock itself:
@@ -179,9 +179,10 @@ iphone_udid := `scripts/phone-udid.sh 2>/dev/null || true`
 ota:
     #!/usr/bin/env bash
     set -uo pipefail
-    ota="$HOME/gits/bug-kit/scripts/ota-build.sh"
-    [ -x "$ota" ] || { echo "ota: no $ota; git -C ~/gits/bug-kit pull" >&2; exit 69; }
-    "$ota" --project iOS/AudioDebuggerPhone.xcodeproj --scheme AudioDebuggerPhone --name audio-debugger \
+    swift package --force-resolved-versions resolve || exit $?
+    ota=.build/checkouts/bug-kit/scripts/ota-build.sh
+    [ -x "$ota" ] || { echo "ota: no executable BugKit uploader at $ota" >&2; exit 69; }
+    exec "$ota" --project iOS/AudioDebuggerPhone.xcodeproj --scheme AudioDebuggerPhone --name audio-debugger \
       --derived build/ota --before 'just ios-project'
 
 # Generate the iOS Xcode project from iOS/project.yml (xcodegen; not checked in), resolving BugKit at the revision

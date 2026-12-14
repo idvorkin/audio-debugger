@@ -165,11 +165,14 @@ newest.
 
 ## 025 — The phone offers a newer build by itself
 
-**Summary**: The app checks the Cockpit for a newer Audio Debugger build and offers it in a small banner; About has
-the Updates row; every merge is published to /builds for it to offer.
+**Summary**: The app checks the Cockpit for a newer Audio Debugger build from main and offers it in a small banner.
+About lists newer main builds in descending build-number order. Every merge to main is published to /builds.
 **Status**: `just ota` verified up to the copy (archive and development export with the App Store Connect key, build
 134 on the one bundle; copied to a trial folder only). The banner and the Updates row: BugKit 0.4.13, the iOS build
-compiles (generic iOS Simulator, BUILD SUCCEEDED); both are device checks, pending. Changed with BugKit 0.4.15: the banner and Updates offer and list only main's builds, ordered by build number, so a lane's branch build on the Cockpit is never offered (bug-kit bug-e2b); uploads of a commit not on main are named `-branch`.
+compiles (generic iOS Simulator, BUILD SUCCEEDED); both are device checks, pending.
+
+BugKit 0.4.15 adoption (`282ce37`, bug-kit bug-e2b) awaits simulator and device verification. Fresh checks and About
+filter to main. Rechecking the channel of saved banner offers still requires a BugKit fix.
 **Why**: Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one,
 I can install over the web" (bug-kit stories 035, 036, 048).
 
@@ -178,19 +181,33 @@ debug with the newest build without going to the /builds page.
 
 **Acceptance Criteria**
 
-- Scenario: A newer build is offered
-  - Given the Cockpit lists an Audio Debugger build with a higher build number than the running one
+- Scenario: The highest newer main build is offered
+  - Given Audio Debugger is running main build 150
+  - And the Cockpit lists main builds 150, 152 and 154, and branch build 160
+  - And build 152 was published more recently than build 154
   - When the app launches or comes back to the foreground (at most every 30 minutes)
-  - Then a banner says "Build N is ready" with What's new, Install (iOS asks, then installs over the web) and a
-    close button; closing it hides that build only
+  - Then a banner says "Build 154 is ready" with What's new, Install (iOS asks, then installs over the web) and a
+    close button
+  - And closing it hides that build only
+- Scenario: A saved branch offer is ineligible
+  - Given the app is running main build 150 and has a saved offer for `audio-debugger-<sha8>-branch` build 160
+  - When the app starts and the check is throttled or fails
+  - Then no banner or Install button appears for build 160
 - Scenario: Updates in About
-  - When I open About
-  - Then an Updates row shows this build against the Cockpit's builds, with Install
+  - Given Audio Debugger is running main build 150
+  - And the Cockpit lists main builds 150, 152 and 154, and branch build 160
+  - And build 152 was published more recently than build 154
+  - When I open Updates from About
+  - Then Updates lists builds 154 and 152 in that order, with Install the newest targeting build 154
 - Scenario: Every merge is published
   - Given a merge to main
   - When `just ota` runs on it
   - Then /builds lists `audio-debugger-<sha8>.ipa`, development-signed, its build number the commit count and its
     What's new bundled
+- Scenario: A branch build is published
+  - Given a commit outside main
+  - When `just ota` runs on it
+  - Then /builds lists `audio-debugger-<sha8>-branch.ipa`
 
 ## 027 — The phone build signs with the App Store Connect key
 
