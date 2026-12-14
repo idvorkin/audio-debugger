@@ -171,7 +171,8 @@ About lists newer main builds in descending build-number order. Every merge to m
 134 on the one bundle; copied to a trial folder only). The banner and the Updates row: BugKit 0.4.13, the iOS build
 compiles (generic iOS Simulator, BUILD SUCCEEDED); both are device checks, pending. BugKit 0.4.15
 adoption (`282ce37`, bug-kit bug-e2b) awaits simulator and device verification. Fresh checks and About filter to main.
-Rechecking the channel of saved banner offers still requires a BugKit fix.
+BugKit 0.4.19 (`0547ace`, bug-kit bug-0fb) rechecks a saved offer's channel, so a saved branch offer is never shown;
+`just test`, `just app` and the iOS build (BUILD SUCCEEDED) pass, device check pending.
 **Why**: Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one,
 I can install over the web" (bug-kit stories 035, 036, 048).
 
