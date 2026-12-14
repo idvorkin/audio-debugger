@@ -16,7 +16,12 @@ test:
     #!/usr/bin/env bash
     # pipefail: a failing suite must fail the recipe instead of hiding behind tail's exit 0.
     set -uo pipefail
+    # No device UDID in a tracked file: the repo is public (Igor, 2026-12-14; scripts/phone-udid.local holds it).
+    scripts/check-no-udids.sh; udids=$?
     swift test -Xswiftc -load-plugin-library -Xswiftc "{{testing_macros}}" 2>&1 | grep -E "error:|✘|Test run" | tail -20
+    rc=$?
+    [ "$udids" = 0 ] || exit 1
+    exit $rc
 
 swift_files := "Sources Tests iOS scripts Package.swift"
 
@@ -161,7 +166,9 @@ logs:
 # simulator, 15 ms in the Mac's release build).
 ios_app := "build/ios/Build/Products/Release-iphoneos/Audio Debugger.app"
 ios_sim_app := "build/ios/Build/Products/Debug-iphonesimulator/Audio Debugger.app"
-iphone_udid := "00008150-000A31D10CF2401C"  # Igor iPhone 17 Pro
+# Igor's iPhone: DEVICE=<udid>, else the untracked scripts/phone-udid.local (the repo is public, so the id is never
+# committed; `just test` fails a branch that commits one). scripts/phone-udid.sh reads it.
+iphone_udid := `scripts/phone-udid.sh 2>/dev/null || true`
 
 # Over the air: this commit, Release and development-signed with the App Store Connect key, on the Cockpit's /builds
 # page as audio-debugger-<sha8>.ipa, through bug-kit's shared ota-build.sh (bug-kit story 048): it generates the
@@ -256,6 +263,7 @@ _ios-selftest-held seconds:
 # Build, install and open the app on Igor's iPhone (or another UDID from `xcrun devicectl list devices`), then record
 # the deploy for the mac-driver. Takes the signing lock itself: wrap it in build.lock only.
 iphone device=iphone_udid:
+    @[ -n "{{device}}" ] || scripts/phone-udid.sh >/dev/null
     @mkdir -p "$HOME/tmp/agent/locks"
     @lockf -k -t 900 "$HOME/tmp/agent/locks/xcode-signing.lock" just _iphone-locked {{device}}; rc=$?; \
       [ $rc = 75 ] && echo "error: no signing build: the signing lock was not free within 15 minutes" >&2; exit $rc
