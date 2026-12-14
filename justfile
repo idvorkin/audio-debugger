@@ -71,15 +71,38 @@ live-install: app
 
 # Open the app in the background (on `mic` if given, e.g. `just selftest 6 MacBook`), muted, run the scripted flow
 # (levels, mic list, replay, noise reduction, voice boost, pause, seek, restart) and print its log. Plays nothing.
-selftest seconds="6" mic="": app _quit-app
+# Its own instance (`open -n`), so an Audio Debugger Igor has open keeps running: the recipe reads only that
+# instance's log and stops only its PID, never an app by name (story 026).
+selftest seconds="6" mic="": app
     #!/usr/bin/env bash
     set -uo pipefail
     start=$(date "+%Y-%m-%d %H:%M:%S")
     mic=()
     [ -n "{{mic}}" ] && mic=(--mic "{{mic}}")
-    open -g -j -W "{{app}}" --args --selftest {{seconds}} "${mic[@]}"
-    log show --start "$start" --predicate 'subsystem == "com.idvorkin.audiodebugger"' --info --style compact \
-      | grep -vE "^Timestamp|^Filtering" | cut -c 25-
+    before=" $(pgrep -x AudioDebugger | tr '\n' ' ') "
+    open -n -g -j "{{app}}" --args --selftest {{seconds}} "${mic[@]}" || { echo "selftest: open failed"; exit 1; }
+    pid=""
+    for _ in $(seq 100); do
+      for p in $(pgrep -x AudioDebugger); do
+        [[ "$before" == *" $p "* ]] && continue
+        ps -o args= -p "$p" | grep -q -- "--selftest" && { pid=$p; break; }
+      done
+      [ -n "$pid" ] && break
+      sleep 0.1
+    done
+    [ -n "$pid" ] || { echo "selftest: its instance never appeared"; exit 1; }
+    # The script takes `seconds` of capture and then about half a minute; past a further minute it is stuck.
+    deadline=$((SECONDS + {{seconds}} + 90))
+    while kill -0 "$pid" 2>/dev/null && [ $SECONDS -lt $deadline ]; do sleep 0.5; done
+    rc=0
+    if kill -0 "$pid" 2>/dev/null; then
+      echo "selftest: instance $pid still running $(({{seconds}} + 90)) s in: stopping it (only it)"
+      kill -TERM "$pid"; sleep 2; kill -0 "$pid" 2>/dev/null && kill -KILL "$pid"
+      rc=1
+    fi
+    log show --start "$start" --predicate "subsystem == \"com.idvorkin.audiodebugger\" AND processID == $pid" \
+      --info --style compact | grep -vE "^Timestamp|^Filtering" | cut -c 25-
+    exit $rc
 
 # README screenshots into docs/: the app opens in the background (no focus taken) on `mic`, muted, for ~15 s;
 # each shot is its window, captured by `screencapture -l` (the terminal's Screen Recording permission).
