@@ -162,3 +162,32 @@ newest.
   - Given the built Info.plist is missing
   - When it builds
   - Then the build fails with an error, even with a build number override or the stamping opt-out
+
+## 025 — The phone offers a newer build by itself
+
+**Summary**: The app checks the Cockpit for a newer Audio Debugger build and offers it in a small banner; About has
+the Updates row; every merge is published to /builds for it to offer.
+**Status**: `just ota` verified up to the copy (archive and development export with the App Store Connect key, build
+134 on the one bundle; copied to a trial folder only). The banner and the Updates row: pending the BugKit bump in this
+PR; device check pending.
+**Why**: Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one,
+I can install over the web" (bug-kit stories 035, 036, 048).
+
+**Use Case**: As Igor, I want the phone to tell me a newer build is on the Cockpit and install it in one tap, so that I
+debug with the newest build without going to the /builds page.
+
+**Acceptance Criteria**
+
+- Scenario: A newer build is offered
+  - Given the Cockpit lists an Audio Debugger build with a higher build number than the running one
+  - When the app launches or comes back to the foreground (at most every 30 minutes)
+  - Then a banner says "Build N is ready" with What's new, Install (iOS asks, then installs over the web) and a
+    close button; closing it hides that build only
+- Scenario: Updates in About
+  - When I open About
+  - Then an Updates row shows this build against the Cockpit's builds, with Install
+- Scenario: Every merge is published
+  - Given a merge to main
+  - When `just ota` runs on it
+  - Then /builds lists `audio-debugger-<sha8>.ipa`, development-signed, its build number the commit count and its
+    What's new bundled

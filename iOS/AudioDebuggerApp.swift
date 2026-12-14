@@ -26,6 +26,7 @@ struct AudioDebuggerApp: App {
                 .environment(model)
                 .environmentObject(reporter)
                 .bugReporting(reporter)  // a shake or ⌘I
+                .bugKitUpdates(logger: SessionLog.shared.bugLogger)  // story 025: offers a newer Cockpit build
                 .onAppear {
                     UIApplication.shared.isIdleTimerDisabled = true  // the scope stays on screen
                     model.start()

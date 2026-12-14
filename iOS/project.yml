@@ -81,6 +81,8 @@ targets:
         # BugKit's About; the justfile passes BUGKIT_COMMIT (the full commit, "-dirty" too) on every build.
         BugKitCommit: $(BUGKIT_COMMIT)
         BugKitRepositoryURL: https://github.com/idvorkin/audio-debugger
+        # Story 025: the Cockpit whose /builds the Updates row and the automatic check read (Larry's, over Tailscale).
+        BugKitCockpitURL: https://c-5004.squeaker-teeth.ts.net
         NSMicrophoneUsageDescription: Audio Debugger shows and replays what your microphone hears. Audio stays on this device unless you send a bug report.
         # The always-on 20 s replay keeps capturing while another app is on screen.
         UIBackgroundModes: [audio]

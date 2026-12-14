@@ -64,7 +64,11 @@ struct PhoneView: View {
         }
         .sheet(isPresented: Binding(get: { model.showAbout }, set: { model.showAbout = $0 })) {
             NavigationStack {
-                Form { BugKitAboutLink() }
+                Form {
+                    BugKitAboutLink()
+                    // Story 025: this build against the Cockpit's builds (BugKitCockpitURL in iOS/project.yml).
+                    BugKitUpdatesLink(logger: SessionLog.shared.bugLogger)
+                }
                     .toolbar { Button("Done") { model.showAbout = false } }
             }
         }
