@@ -56,3 +56,31 @@ exactly what I heard.
   - Given the build bundles whats-new.json
   - When I press ⇧⌘N
   - Then the changes are listed by day, each linked to its story
+
+## 026 — An agent's self-test leaves my running app alone
+
+**Summary**: `just selftest` opens its own instance of the app, reads only that instance's log and stops only that
+instance; the Audio Debugger Igor has open keeps running.
+**Status**: Done (3ee4a05, ad-eqd; selftest: `just selftest 6 MacBook` with a second instance open, which kept
+its PID and none of its lines reached the printed log; the stuck path, its deadline shortened, stopped only the
+self-test's PID and exited 1)
+**Why**: Fable review, 2026-12-14: the self-test quit every running Audio Debugger by name before it started, so an
+agent checking a change closed the app Igor was listening with.
+
+**Use Case**: As Igor, I want agents to run the self-test while I use the app, so that their checks never take my
+mic view or replay away.
+
+**Acceptance Criteria**
+
+- Scenario: My app keeps running
+  - Given I have Audio Debugger open
+  - When an agent runs `just selftest`
+  - Then a second, hidden instance runs the script and exits, and my app is still running with the same process
+- Scenario: Only the self-test's log
+  - Given my app is open and logging
+  - When the self-test prints its log
+  - Then every line comes from the self-test's instance, none from mine
+- Scenario: A stuck self-test is stopped, and only it
+  - Given the self-test's instance has not exited a minute after its seconds are up
+  - When the recipe gives up on it
+  - Then it stops that one process, says so and fails, and my app is untouched
