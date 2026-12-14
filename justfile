@@ -79,13 +79,14 @@ selftest seconds="6" mic="": app
     start=$(date "+%Y-%m-%d %H:%M:%S")
     mic=()
     [ -n "{{mic}}" ] && mic=(--mic "{{mic}}")
+    exe="$(cd "{{app}}" && pwd -P)/Contents/MacOS/AudioDebugger"
     before=" $(pgrep -x AudioDebugger | tr '\n' ' ') "
-    open -n -g -j "{{app}}" --args --selftest {{seconds}} "${mic[@]}" || { echo "selftest: open failed"; exit 1; }
+    open -n -g -j "{{app}}" --args --selftest {{seconds}} ${mic[@]+"${mic[@]}"} || { echo "selftest: open failed"; exit 1; }
     pid=""
     for _ in $(seq 100); do
       for p in $(pgrep -x AudioDebugger); do
         [[ "$before" == *" $p "* ]] && continue
-        ps -o args= -p "$p" | grep -q -- "--selftest" && { pid=$p; break; }
+        [[ "$(ps -o args= -p "$p")" == "$exe --selftest"* ]] && { pid=$p; break; }
       done
       [ -n "$pid" ] && break
       sleep 0.1
