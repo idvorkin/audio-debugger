@@ -20,7 +20,7 @@ boost, spectrogram pixels, the mic choice and `MicController`'s open, fallback a
 | `just screenshots [mic]` | the README's `docs/live.png` and `docs/replay.png`: the app in the background (no focus taken), muted, ~15 s, captured with `screencapture -l` |
 | `just logs` / `just session-log` | the app's os log, streamed / the newest session log (JSON Lines, everything the app saw and did) |
 | `just ios-build` | generates `iOS/AudioDebuggerPhone.xcodeproj` from `iOS/project.yml` (xcodegen) and builds for the simulator; errors only, the full output in `build/ios/xcodebuild.log` |
-| `just ios-selftest [seconds]` | the selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`), muted; its mic is the Mac's default input |
+| `just ios-selftest [seconds]` | the selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`), muted; its mic is the Mac's default input. Builds nothing: run `just ios-build` first. Runs beside other repos' booted simulators (bug-kit's `with-simulator.sh`) |
 | `just iphone [udid]` | builds, signs, installs and opens on Igor's iPhone (or an iPad's UDID), then `record-deploy` |
 
 ## iPhone and iPad
@@ -33,7 +33,12 @@ AVAudioEngine input tap; no aggregate device on iOS, and it runs in the backgrou
   iOS files may use `@State`; shared files may not.
 - **Build lane.** Every `ios-*` and `iphone` recipe runs under `~/tmp/agent/locks/build.lock` with
   `~/gits/mac-driver/bin/time-limit` (BUILD-TURN.md), from a worktree pinned to the commit. `iphone` takes the
-  signing lock itself: never wrap it in that lock again.
+  signing lock itself: never wrap it in that lock again. `ios-selftest` is the exception: no build.lock around it, and it builds nothing (run `just ios-build` first, in the lane).
+- **The Mac's simulators are shared by lock** (bug-kit's rule, ad-egf; it replaced "one simulator at a time"): this
+  repo boots only its own, `audio-debugger-iphone`, and only through bug-kit's `with-simulator.sh` (`just
+  ios-selftest` does), which holds its lock, waits for room under the Mac's cap and shuts it down after. Other repos'
+  simulators (Context Grabber keeps one per build lane booted) are never yours to shut down; with-simulator.sh
+  reclaims only an idle one no run holds. `just ios-build` builds for the simulator without booting any.
 - **The session is `.playAndRecord`, `.measurement`, `.mixWithOthers`**, configured once at launch: no automatic
   gain, and background capture is not cut off by other apps' audio. Dictation in bug reports is off, as it would
   take over that session.

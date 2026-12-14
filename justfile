@@ -130,7 +130,8 @@ session-log:
 logs:
     log stream --predicate 'subsystem == "com.idvorkin.audiodebugger"' --level info
 
-# ---- iPhone and iPad (Xcode). Everything below is the build lane: run it under ~/tmp/agent/locks/build.lock. ----
+# ---- iPhone and iPad (Xcode). Everything below is the build lane: run it under ~/tmp/agent/locks/build.lock, ----
+# ---- except ios-selftest, which builds nothing and shares the Mac's simulators by lock (with-simulator.sh).  ----
 
 # Release on a device: in Debug, AudioCore's DSP is unoptimized (denoise + boost of a 5 s clip took 2.5 s on the
 # simulator, 15 ms in the Mac's release build).
@@ -163,22 +164,38 @@ _xcb:
     grep -E "error:|BUILD (SUCCEEDED|FAILED)" build/ios/xcodebuild.log | sort -u | head -40
     echo "full log: build/ios/xcodebuild.log"
 
+# ad-egf: bug-kit's with-simulator.sh (bug-kit #47, #180) shares the Mac's simulators by lock. It holds this one's
+# lock (~/tmp/agent/locks/sim-audio-debugger-iphone.lock), so a second run waits instead of taking it over and no
+# other app shuts it down (up to 10 minutes for that lock); it waits (up to 10 more) for room under the Mac's cap of
+# booted simulators, other apps' too (Context Grabber keeps one per build lane booted), and to make room shuts down
+# only an idle one no run holds, never a held one; it boots ours and shuts it down however this ends. No build.lock
+# around it: that is Context Grabber's lane-1 lock. So it builds nothing: run `just ios-build` first, in the lane.
+#
 # The selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`, made on first use), muted, then the
 # app's log. The simulator's mic is the Mac's default input. Shuts the simulator down however it ends.
-ios-selftest seconds="6": ios-build
+ios-selftest seconds="6":
     #!/usr/bin/env bash
     set -uo pipefail
-    sim=audio-debugger-iphone bundle=com.idvorkin.audiodebugger
+    sim=audio-debugger-iphone
     fail() { echo "ios-selftest FAILED: $*" >&2; exit 1; }
+    [ -d "{{ios_sim_app}}" ] || fail "no simulator build: run just ios-build first, under build.lock"
     if ! xcrun simctl list devices available | grep -q "$sim ("; then
       type=$(xcrun simctl list devicetypes | grep -o 'com.apple.CoreSimulator.SimDeviceType.iPhone-17[^)]*' | head -1)
       xcrun simctl create "$sim" "$type" >/dev/null || fail "could not create $sim"
     fi
-    # One simulator on this Mac at a time.
-    others=$(xcrun simctl list devices booted | grep "(Booted)" | grep -v "$sim (" || true)
-    [ -z "$others" ] || fail "another simulator is booted: $others"
-    trap 'xcrun simctl shutdown "$sim" 2>/dev/null' EXIT
-    xcrun simctl bootstatus "$sim" -b >/dev/null || fail "could not boot $sim"
+    guard=.build/checkouts/bug-kit/scripts/with-simulator.sh
+    swift package resolve >/dev/null && [ -f "$guard" ] || fail "no bug-kit checkout for with-simulator.sh"
+    bash "$guard" "$sim" --wait 600 -- just _ios-selftest-held {{seconds}}
+    rc=$?
+    [ $rc = 75 ] && fail "the simulator stayed busy for up to 20 minutes (with-simulator.sh's message is above)"
+    exit $rc
+
+# The selftest's run on the booted simulator; with-simulator.sh calls it with SIM_UDID set.
+_ios-selftest-held seconds:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    sim="$SIM_UDID" bundle=com.idvorkin.audiodebugger
+    fail() { echo "ios-selftest FAILED: $*" >&2; exit 1; }
     xcrun simctl install "$sim" "{{ios_sim_app}}" || fail "install"
     xcrun simctl privacy "$sim" grant microphone "$bundle" || fail "could not grant the microphone"
     start=$(date "+%Y-%m-%d %H:%M:%S")
