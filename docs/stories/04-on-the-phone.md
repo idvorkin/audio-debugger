@@ -173,6 +173,8 @@ compiles (generic iOS Simulator, BUILD SUCCEEDED); both are device checks, pendi
 adoption (`282ce37`, bug-kit bug-e2b) awaits simulator and device verification. Fresh checks and About filter to main.
 BugKit 0.4.19 (`0547ace`, bug-kit bug-0fb) rechecks a saved offer's channel, so a saved branch offer is never shown;
 `just test`, `just app` and the iOS build (BUILD SUCCEEDED) pass, device check pending.
+BugKit 0.4.20 (`3a62047`) logs the Install tap's outcome and falls back to Safari's /builds page; `just app` and the
+iOS simulator build pass, device check pending.
 **Why**: Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one,
 I can install over the web" (bug-kit stories 035, 036, 048).
 
