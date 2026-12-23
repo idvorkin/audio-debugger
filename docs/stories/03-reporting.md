@@ -17,6 +17,15 @@ exactly what I heard.
   - When I press ⌘I, type "replay is only hiss" and press Return
   - Then `bugs/<time>/` holds `report.json` (note, mic, levels, replay state), the session log and
     `mic-last-20s.wav`, and a line is added to `bugs.jsonl`
+- Scenario: The report did not save
+  - Given the disk is full, or the app's folder cannot be written
+  - When I press ⌘I, type a note and press Return
+  - Then a red line I can copy says the report was not saved and why, nothing says "Saved report", and ⌘I shows my
+    note again
+- Scenario: Part of the evidence did not save
+  - Given the note was saved and the sound was not
+  - When the report is done
+  - Then a red line I can copy names the report and what is missing from it
 - Scenario: Typing is not the transport
   - Given the report sheet is open
   - When I type "r", "space" or "1"

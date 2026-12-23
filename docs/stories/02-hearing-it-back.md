@@ -101,6 +101,10 @@ later, or hand the clip to another tool.
   - When I press S
   - Then `samples/<yyyyMMdd-HHmmss>/sample.wav` and `sample.json` appear under the app's folder, Finder shows the
     WAV, and the status line says "saved samples/<time>" for a few seconds
+- Scenario: The sample did not save
+  - Given the disk is full, or the app's folder cannot be written
+  - When I press S
+  - Then a red line I can copy says the sample was not saved, why, and which mic it was, until a save works
 - Scenario: The sidecar matches the file
   - Given a saved sample
   - When I read `sample.json`

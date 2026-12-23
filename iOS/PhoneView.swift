@@ -33,6 +33,9 @@ struct PhoneView: View {
                 Button("Reset peaks") { model.resetReadings() }.buttonStyle(.bordered)
             }
             StatusLine()
+            if let error = model.saveError {  // stories 006, 013: selectable to copy
+                Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
+            }
             if let error = model.micError {
                 Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
             }

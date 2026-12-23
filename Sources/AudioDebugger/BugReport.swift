@@ -40,8 +40,10 @@ extension AppModel {
         bugNote = ""
         guard !note.isEmpty else { return }
         SessionLog.shared.event("bug", ["note": note, "another": another])
+        let check = ReportSave()
         let writer = BugReportWriter(
-            store: BugStore(documents: SessionLog.root), info: Self.bugAppInfo, logger: SessionLog.shared.bugLogger,
+            store: BugStore(documents: SessionLog.root), info: Self.bugAppInfo,
+            logger: check.logger(SessionLog.shared.bugLogger),
             copySessionLog: true, writeReportJSON: true)
         let screen = replayOpen ? "replay" : "live", context = bugContext(), position = SessionLog.shared.position
         let (audio, rate) = capture.last(seconds: replaySeconds)
@@ -55,6 +57,18 @@ extension AppModel {
                     return [name]
                 })
             await MainActor.run {
+                switch check.outcome {
+                case .saved:
+                    self.saveError = nil
+                case .incomplete(let why):
+                    self.saveError = "Report \(report.folder) saved without all its evidence: \(why)"
+                case .lost(let why):
+                    Log.app.error("bug report not saved: \(why, privacy: .public)")
+                    // Before whatever is being typed since, if anything.
+                    self.bugNote = [note, self.bugNote].filter { !$0.isEmpty }.joined(separator: "\n")
+                    self.saveError = "Report not saved; ⌘I has your note: \(why)"
+                    return
+                }
                 Log.app.info("bug report \(report.folder, privacy: .public): \(note, privacy: .public)")
                 self.bugSaved = report.folder
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4) {

@@ -32,6 +32,7 @@ extension AppModel {
                     SessionLog.shared.event("sample_saved", sidecar.merging(["folder": name]) { a, _ in a })
                     Log.app.info("saved sample samples/\(name, privacy: .public)")
                     self.sampleSaved = name
+                    self.saveError = nil
                     self.lastSample = folder
                     #if os(macOS)
                     if !Launch.scripted { NSWorkspace.shared.activateFileViewerSelecting([wav]) }
@@ -42,7 +43,10 @@ extension AppModel {
                 }
             } catch {
                 await MainActor.run {
+                    let state = "samples/\(name), \(audio.count) samples at \(Int(rate)) Hz from \(micName)"
+                    SessionLog.shared.event("sample_error", ["error": "\(error)", "folder": name])
                     Log.app.error("save sample failed: \(String(describing: error), privacy: .public)")
+                    self.saveError = "Sample not saved: \(error) (\(state))"
                 }
             }
         }

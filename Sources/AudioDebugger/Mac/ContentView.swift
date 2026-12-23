@@ -46,6 +46,9 @@ struct ContentView: View {
             if let error = model.comparisonError {
                 Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
             }
+            if let error = model.saveError {  // stories 006, 013: selectable to copy
+                Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
+            }
             if let error = model.micError {
                 Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
             }
