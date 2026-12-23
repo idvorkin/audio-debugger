@@ -98,7 +98,7 @@ that day the selftest on AirPods (24 kHz) wrote `"seconds" : 17.940000000000001`
 print in hundredths (host test `sidecarNumbersPrintShort`, then the selftest on AirPods wrote `13.94`). S revealing
 the WAV in Finder owed to a run). Share and Reveal (ad-ejj) built in 0e16634: selftest logs Share handing over
 `sample.wav sample.json`, both on disk; `just ios-build`. The share sheet itself, on the Mac and the iPhone: to
-verify by Igor (run)
+verify by Igor (run). The red line for a sample that did not save: fac804d (both apps compile; to verify by run)
 **Why**: "So I could take my live samples and maybe save them": a room or a mic, kept to compare later.
 
 **Use Case**: As Igor, I want to keep the last 20 seconds with its numbers, so that I can compare mics and rooms
@@ -111,6 +111,12 @@ later, or hand the clip to another tool.
   - When I press S
   - Then `samples/<yyyyMMdd-HHmmss>/sample.wav` and `sample.json` appear under the app's folder, Finder shows the
     WAV, and the status line says "saved samples/<time>" for a few seconds
+- Scenario: The sample did not save
+  - Given the disk is full, or the app's folder cannot be written
+  - When I press S
+  - Then a red line I can copy says the sample was not saved, why, and which mic it was, until a save works
+  - And Esc in the report sheet leaves that line; it clears only the one about a lost report whose note it discards
+    (story 006)
 - Scenario: The sidecar matches the file
   - Given a saved sample
   - When I read `sample.json`

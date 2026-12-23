@@ -4,7 +4,10 @@
 
 **Summary**: ⌘I, a sentence, Return: the report keeps the last 20 s the mic heard, the session log, the mic's
 readings and the replay's state, and the bug-kit listener files it as a bead.
-**Status**: Planned (BugKit wired in; ⌘I to a filed bead not yet verified: run, Igor)
+**Status**: Planned (BugKit wired in; ⌘I to a filed bead not yet verified: run, Igor). A report that did not save:
+fac804d (`ReportSaveTests` on the host, over BugKit's real writer, red before the fix; the Mac and iOS apps compile;
+the red line and the note coming back: to verify by run). The missing evidence in words, the state in the line, and
+Esc clearing it: 8ebbcc1 (the words by `ReportSaveTests`; the rest to verify by run)
 **Why**: "include bug kit" — the USB mic went silent twice with nothing to show for it afterwards.
 
 **Use Case**: As Igor, I want to say "that sounded wrong" the moment it happens, so that whoever fixes it can hear
@@ -17,6 +20,18 @@ exactly what I heard.
   - When I press ⌘I, type "replay is only hiss" and press Return
   - Then `bugs/<time>/` holds `report.json` (note, mic, levels, replay state), the session log and
     `mic-last-20s.wav`, and a line is added to `bugs.jsonl`
+- Scenario: The report did not save
+  - Given the disk is full, or the app's folder cannot be written
+  - When I press ⌘I, type a note and press Return
+  - Then a red line I can copy says the report was not saved, why, and the screen, the mic and the audio's length and
+    rate, nothing says "Saved report", and ⌘I shows my note again
+  - And Esc in the sheet discards the note and clears that line; a line about a sample, an incomplete report or any
+    other failure stays
+- Scenario: Part of the evidence did not save
+  - Given the note was saved and the sound was not
+  - When the report is done
+  - Then a red line I can copy names the report (by its id when it has no folder), what is missing from it ("the
+    sound", "the session log", "report.json" or "the whole evidence folder") and why, with the same state
 - Scenario: Typing is not the transport
   - Given the report sheet is open
   - When I type "r", "space" or "1"

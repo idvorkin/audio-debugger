@@ -46,6 +46,9 @@ struct ContentView: View {
             if let error = model.comparisonError {
                 Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
             }
+            if let error = model.saveError {  // stories 006, 013: selectable to copy
+                Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
+            }
             if let error = model.micError {
                 Text(error).foregroundStyle(red).font(.callout).textSelection(.enabled)
             }
@@ -112,11 +115,8 @@ private struct BugReportSheet: View {
                 .onSubmit { model.saveBug() }
             HStack {
                 Spacer()
-                Button("Cancel") {
-                    model.bugNote = ""
-                    model.showBugReport = false
-                }
-                .keyboardShortcut(.cancelAction)
+                Button("Cancel") { model.cancelBug() }
+                    .keyboardShortcut(.cancelAction)
                 Button("Save and Another") { model.saveBug(another: true) }
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.bugNote.trimmingCharacters(in: .whitespaces).isEmpty)
