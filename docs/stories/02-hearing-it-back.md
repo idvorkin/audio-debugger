@@ -88,7 +88,7 @@ that day the selftest on AirPods (24 kHz) wrote `"seconds" : 17.940000000000001`
 print in hundredths (host test `sidecarNumbersPrintShort`, then the selftest on AirPods wrote `13.94`). S revealing
 the WAV in Finder owed to a run). Share and Reveal (ad-ejj) built in 0e16634: selftest logs Share handing over
 `sample.wav sample.json`, both on disk; `just ios-build`. The share sheet itself, on the Mac and the iPhone: to
-verify by Igor (run)
+verify by Igor (run). The red line for a sample that did not save: fac804d (both apps compile; to verify by run)
 **Why**: "So I could take my live samples and maybe save them": a room or a mic, kept to compare later.
 
 **Use Case**: As Igor, I want to keep the last 20 seconds with its numbers, so that I can compare mics and rooms

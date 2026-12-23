@@ -4,7 +4,9 @@
 
 **Summary**: ⌘I, a sentence, Return: the report keeps the last 20 s the mic heard, the session log, the mic's
 readings and the replay's state, and the bug-kit listener files it as a bead.
-**Status**: Planned (BugKit wired in; ⌘I to a filed bead not yet verified: run, Igor)
+**Status**: Planned (BugKit wired in; ⌘I to a filed bead not yet verified: run, Igor). A report that did not save:
+fac804d (`ReportSaveTests` on the host, over BugKit's real writer, red before the fix; the Mac and iOS apps compile;
+the red line and the note coming back: to verify by run)
 **Why**: "include bug kit" — the USB mic went silent twice with nothing to show for it afterwards.
 
 **Use Case**: As Igor, I want to say "that sounded wrong" the moment it happens, so that whoever fixes it can hear
