@@ -7,7 +7,7 @@ keyboard, shortest first), with the clip's waveform, a playhead and a scrubber.
 **Status**: Done (06c69ad, cb62d8a plays at once and survives an output change; host tests for the ring and
 transport; selftest: open, pause holds, seek; by ear: ad-dsc). Keys R / T / Y for 5 / 10 / 20 s: built in
 bcaa22a (ad-49f); host test for the key-to-seconds table, R and Y verified on `just selftest`. Another mic starts
-an empty replay, the same mic reopening keeps it: d35fd95 (host tests, red before the fix; `just app` and
+an empty replay, the same mic reopening keeps it: a47b51c (host tests, red before the fix; `just app` and
 `just ios-build` compile; switching two real mics: to verify by Igor, run).
 **Why**: "Can I always replay the last 20 seconds?"; "replay should have 20, 10, 5 s and bring up a playback bar
 and waveform"; "obvious replay keys" (Igor, 2026-11-25): R was 20 s and F 5 s, which nobody could guess.
