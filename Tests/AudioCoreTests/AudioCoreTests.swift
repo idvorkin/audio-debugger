@@ -266,3 +266,34 @@ func pitchOfQuietSines(freq: Float) {
     s.push([-100, -100])
     #expect(s.pixels[1 * 4 + 2] == Spectrogram.lut[255])  // moved one column left
 }
+
+// MARK: The replay across mic opens (stories 003, 013)
+
+@Test func anotherMicStartsAnEmptyReplay() {
+    var replay = MicReplay(seconds: 2)
+    var kept = replay.open(uid: "a", rate: 10)
+    #expect(!kept)
+    replay.write([1, 1, 1])
+    kept = replay.open(uid: "b", rate: 10)  // the same rate
+    #expect(!kept)
+    #expect(replay.last(seconds: 2) == [])
+    replay.write([2, 2])
+    #expect(replay.last(seconds: 2) == [2, 2])
+    kept = replay.open(uid: "a", rate: 10)  // and back: only what it hears from here
+    #expect(!kept)
+    #expect(replay.last(seconds: 2) == [])
+}
+
+@Test func theSameMicReopeningKeepsTheReplay() {
+    var replay = MicReplay(seconds: 2)
+    var kept = replay.open(uid: "a", rate: 10)
+    #expect(!kept)
+    replay.write([1, 1, 1])
+    kept = replay.open(uid: "a", rate: 10)
+    #expect(kept)
+    #expect(replay.last(seconds: 2) == [1, 1, 1])
+    kept = replay.open(uid: "a", rate: 20)  // another rate: the old samples would play at the wrong speed
+    #expect(!kept)
+    #expect(replay.last(seconds: 2) == [])
+    #expect(replay.rate == 20)
+}

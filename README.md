@@ -46,8 +46,9 @@ A native macOS app for finding out how a microphone actually sounds: see the sig
 
 ![Replay panel: the clip's waveform with a playhead, transport, scrubber and processing toggles](docs/replay.png)
 
-The last 20 seconds are always kept. **R / T / Y** replay the last 5 / 10 / 20 s (Space with nothing open
-replays 20 s). **?** lists every key; on an iPad, holding ⌘ does too, and ⌘. closes the replay.
+The last 20 seconds the open mic heard are always kept; switching to another mic starts over. **R / T / Y** replay the
+last 5 / 10 / 20 s (Space with nothing open replays 20 s). **?** lists every key; on an iPad, holding ⌘ does too, and
+⌘. closes the replay.
 
 ![Key sheet (?): every key and what it does](docs/keys.png)
 

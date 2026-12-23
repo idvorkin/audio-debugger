@@ -38,6 +38,33 @@ public struct RingBuffer: Sendable {
     }
 }
 
+/// The last `seconds` one mic heard, at that mic's rate. The same mic reopening keeps them (iOS reopens on every route
+/// change and interruption); another mic starts empty, as a replay or a sample carries the open mic's name.
+public struct MicReplay: Sendable {
+    private let seconds: Int
+    private var ring = RingBuffer(capacity: 1)
+    private var uid: String?
+    public private(set) var rate: Double = 48_000
+    /// Samples written since the mic opened, reopens included.
+    public var total: Int { ring.total }
+
+    public init(seconds: Int) { self.seconds = seconds }
+
+    /// A mic opened. True when its last seconds were kept (with a gap in them).
+    public mutating func open(uid: String, rate: Double) -> Bool {
+        if uid == self.uid, rate == self.rate { return true }
+        (self.uid, self.rate) = (uid, rate)
+        ring = RingBuffer(capacity: seconds * Int(rate))
+        return false
+    }
+
+    public mutating func write(_ samples: UnsafeBufferPointer<Float>) { ring.write(samples) }
+    public mutating func write(_ samples: [Float]) { ring.write(samples) }
+
+    /// The newest `seconds`, oldest first.
+    public func last(seconds: Double) -> [Float] { ring.last(Int(seconds * rate)) }
+}
+
 /// The replay transport: where playback is in a clip, and whether it runs. The audio thread calls `advance` once
 /// per render; the UI calls the rest. Reaching the end pauses there; play from the end starts over.
 public struct Transport: Sendable, Equatable {
