@@ -18,9 +18,10 @@ test:
     set -uo pipefail
     # No device UDID in a tracked file: the repo is public (Igor, 2026-12-14; scripts/phone-udid.local holds it).
     scripts/check-no-udids.sh; udids=$?
+    scripts/test-ledger-column.sh; ledger=$?
     swift test -Xswiftc -load-plugin-library -Xswiftc "{{testing_macros}}" 2>&1 | grep -E "error:|✘|Test run" | tail -20
     rc=$?
-    [ "$udids" = 0 ] || exit 1
+    [ "$udids" = 0 ] && [ "$ledger" = 0 ] || exit 1
     exit $rc
 
 swift_files := "Sources Tests iOS scripts Package.swift"
@@ -266,7 +267,7 @@ _test-sim-held seconds:
 
 # Takes the signing lock itself: wrap it in build.lock only. `phone` (the default) is Igor's iPhone; another device
 # is its UDID from `xcrun devicectl list devices` (an iPad's too).
-# Build, install and open the app on one device (phone or a UDID), then record the deploy for the mac-driver.
+# Build, install and open the app on one device (phone or a UDID), then record it in the ledger as phone or iPad.
 device target="phone":
     #!/usr/bin/env bash
     case "{{target}}" in
@@ -305,7 +306,9 @@ _device-locked device:
     # A failed install must not go on to open the copy already on the phone.
     xcrun devicectl device install app --device {{device}} "{{ios_app}}" \
       || { echo "error: built, but the install failed (is the phone connected and unlocked?)" >&2; exit 1; }
-    ~/gits/mac-driver/bin/record-deploy audio-debugger phone "$(git rev-parse HEAD)" || true
+    # The ledger's column is the device's own kind, so an iPad's install is never booked as the phone's.
+    column=$(scripts/ledger-column.sh "{{device}}") \
+      && { ~/gits/mac-driver/bin/record-deploy audio-debugger "$column" "$(git rev-parse HEAD)" || true; }
     launch=$(xcrun devicectl device process launch --device {{device}} com.idvorkin.audiodebugger 2>&1) && { echo "$launch"; exit 0; }
     echo "$launch"
     grep -qE "10002|[Ll]ocked" <<<"$launch" && { echo "installed; the phone is locked: unlock it and open Audio Debugger"; exit 0; }

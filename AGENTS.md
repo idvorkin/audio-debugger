@@ -27,7 +27,7 @@ new one and run it until 2027-01-14.
 | `just logs` / `just session-log` | the app's os log, streamed / the newest session log (JSON Lines, everything the app saw and did) |
 | `just ios-build` | generates `iOS/AudioDebuggerPhone.xcodeproj` from `iOS/project.yml` (xcodegen) and builds for the simulator; errors only, the full output in `build/ios/xcodebuild.log` |
 | `just test-sim [seconds]` | the selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`), muted; its mic is the Mac's default input. Builds nothing: run `just ios-build` first. Runs beside other repos' booted simulators (bug-kit's `with-simulator.sh`) |
-| `just device [phone\|udid]` | builds, signs, installs and opens on Igor's iPhone (`phone`, the default) or the device with that UDID (an iPad's too), then `record-deploy`. `just device ipad` fails: no iPad id is kept here. The iPhone's id is `DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (see "Device ids") |
+| `just device [phone\|udid]` | builds, signs, installs and opens on Igor's iPhone (`phone`, the default) or the device with that UDID (an iPad's too), then `record-deploy` as `phone` or `ipad`, by the device's own kind (`scripts/ledger-column.sh`; another iPhone is not recorded). `just device ipad` fails: no iPad id is kept here. The iPhone's id is `DEVICE=<udid>`, else the untracked `scripts/phone-udid.local` (see "Device ids") |
 | `just ota` | this commit, development-signed, on the Cockpit's `/builds` page (bug-kit's `ota-build.sh`) |
 
 ## iPhone and iPad
