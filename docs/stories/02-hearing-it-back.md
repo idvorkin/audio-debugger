@@ -26,6 +26,14 @@ and waveform"; "obvious replay keys" (Igor, 2026-11-25): R was 20 s and F 5 s, w
   - Given the app opened 4 s ago
   - When I press Y
   - Then the 4 s captured so far play
+- Scenario: Another mic
+  - Given one mic has been heard for 20 s
+  - When I pick another mic, talk for 3 s and press Y, S or ⌘I
+  - Then only the 3 s from the new mic play, or are saved under its name; going back to the first mic starts empty too
+- Scenario: The same mic reopens
+  - Given the mic closes and opens again by itself (a call ends, AirPods connect while another mic stays chosen)
+  - When I press Y
+  - Then what it heard before is still there, with a gap in it
 
 ## 004 — Pause, replay and scrub
 

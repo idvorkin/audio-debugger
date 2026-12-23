@@ -13,12 +13,11 @@ let scopeSize = 4096
 /// come up (1.8 s for a car's hands-free mic, a hang on the phone: ad-pdv). Requests run in order, so the last wins.
 final class Capture: @unchecked Sendable {
     private struct Buffers {
-        var ring = RingBuffer(capacity: 1)
+        var replay = MicReplay(seconds: replaySeconds)
         var scope = RingBuffer(capacity: scopeSize)
         var clips = 0
         /// False once stopped, so a buffer still in flight on the capture queue is dropped.
         var running = true
-        var rate: Double = 48_000
         /// When the newest buffer came in (`systemUptime`, seconds): a capture set lines its streams up by it.
         var newest: TimeInterval = 0
         var diagnostic: Diagnostic?
@@ -115,17 +114,15 @@ final class Capture: @unchecked Sendable {
             uid: mic.uid, deliver: { [weak self] samples in self?.ingest(samples, from: token) },
             onFailure: { [weak self] in self?.sourceFailed(token) })
         try source.start()
-        // After the start, so a source that fails to start loses nothing. At the same rate the ring carries on: a
-        // reopen (iOS reopens on every route change and interruption) keeps the last 20 s, with a gap in them.
+        // After the start, so a source that fails to start loses nothing. The same mic at the same rate carries on.
         let rate = source.sampleRate
-        let capacity = replaySeconds * Int(rate)
         let route = monitorSignal ? Mics.input(for: mic) : nil
         buffers.withLock { b in
-            if b.ring.capacity == capacity {
+            if b.replay.open(uid: mic.uid, rate: rate) {
                 b.running = true
                 b.scope.reset()
             } else {
-                b = Buffers(ring: RingBuffer(capacity: capacity), rate: rate)
+                b = Buffers(replay: b.replay)
             }
             if monitorSignal {
                 // ad-abi: the baseline is read here, under `buffers`, so a buffer the source sent before this point
@@ -179,7 +176,7 @@ final class Capture: @unchecked Sendable {
         let clipped = samples.reduce(0) { $0 + (abs($1) >= 0.999 ? 1 : 0) }
         buffers.withLock {
             guard $0.running else { return }
-            $0.ring.write(samples)
+            $0.replay.write(samples)
             $0.scope.write(samples)
             $0.clips += clipped
             $0.newest = now
@@ -191,7 +188,7 @@ final class Capture: @unchecked Sendable {
 
     /// Stories 017/018: the newest `seconds` (up to the ring's 20 s), their rate, and when the newest buffer came in.
     func take(seconds: Double) -> (samples: [Float], rate: Double, end: TimeInterval) {
-        buffers.withLock { ($0.ring.last(Int(seconds * $0.rate)), $0.rate, $0.newest) }
+        buffers.withLock { ($0.replay.last(seconds: seconds), $0.replay.rate, $0.newest) }
     }
 
     /// `scopeSamples` counts samples in the current scope window before zero padding. `captured` counts samples
@@ -199,13 +196,13 @@ final class Capture: @unchecked Sendable {
     func snapshot() -> (scope: [Float], scopeSamples: Int, clips: Int, captured: Int) {
         buffers.withLock { b in
             let s = b.scope.last(scopeSize)
-            return ([Float](repeating: 0, count: scopeSize - s.count) + s, s.count, b.clips, b.ring.total)
+            return ([Float](repeating: 0, count: scopeSize - s.count) + s, s.count, b.clips, b.replay.total)
         }
     }
 
-    /// The newest `seconds` of the ring and their rate, read together: a mic reopening at another rate swaps both.
+    /// The newest `seconds` of the ring and their rate, read together: another mic, or another rate, swaps both.
     func last(seconds: Int) -> (samples: [Float], rate: Double) {
-        buffers.withLock { ($0.ring.last(seconds * Int($0.rate)), $0.rate) }
+        buffers.withLock { ($0.replay.last(seconds: Double(seconds)), $0.replay.rate) }
     }
 
     func resetClips() { buffers.withLock { $0.clips = 0 } }
