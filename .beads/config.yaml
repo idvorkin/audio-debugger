@@ -71,5 +71,10 @@
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
 
+# Beads stay on this Mac (AGENTS.md): `bd dolt push` and `bd dolt pull` do nothing. bd reads this from the main
+# checkout's copy of the file, whichever worktree it runs in.
+dolt:
+  local-only: true
+
 sync:
     remote: "git+https://github.com/idvorkin/audio-debugger.git"
