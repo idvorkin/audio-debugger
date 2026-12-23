@@ -115,11 +115,8 @@ private struct BugReportSheet: View {
                 .onSubmit { model.saveBug() }
             HStack {
                 Spacer()
-                Button("Cancel") {
-                    model.bugNote = ""
-                    model.showBugReport = false
-                }
-                .keyboardShortcut(.cancelAction)
+                Button("Cancel") { model.cancelBug() }
+                    .keyboardShortcut(.cancelAction)
                 Button("Save and Another") { model.saveBug(another: true) }
                     .keyboardShortcut(.return, modifiers: .command)
                     .disabled(model.bugNote.trimmingCharacters(in: .whitespaces).isEmpty)

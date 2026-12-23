@@ -38,10 +38,21 @@ public final class ReportSave: @unchecked Sendable {
     private func note(_ event: String, _ fields: [String: JSONValue]) {
         lock.withLock {
             if event == "error" {
-                problems.append("\(Self.text(fields["where"])): \(Self.text(fields["message"]))")
+                problems.append("\(Self.part(fields["where"])): \(Self.text(fields["message"]))")
             } else if fields["index_written"] == .bool(true) {
                 indexed = true
             }
+        }
+    }
+
+    /// What a failed step of BugKit's writer leaves out of the report, in words.
+    private static func part(_ step: JSONValue?) -> String {
+        switch text(step) {
+        case "bug_extra_files": "the sound"
+        case "bug_session_log": "the session log"
+        case "bug_report_json": "report.json"
+        case "bug_folder": "the whole evidence folder"
+        case let other: other
         }
     }
 

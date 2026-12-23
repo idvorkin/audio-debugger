@@ -105,6 +105,8 @@ later, or hand the clip to another tool.
   - Given the disk is full, or the app's folder cannot be written
   - When I press S
   - Then a red line I can copy says the sample was not saved, why, and which mic it was, until a save works
+  - And Esc in the report sheet leaves that line; it clears only the one about a lost report whose note it discards
+    (story 006)
 - Scenario: The sidecar matches the file
   - Given a saved sample
   - When I read `sample.json`

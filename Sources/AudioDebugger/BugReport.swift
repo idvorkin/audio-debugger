@@ -33,12 +33,19 @@ extension AppModel {
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }()
 
+    /// Esc in the sheet: discard the note, and the red line that says the sheet has it.
+    func cancelBug() {
+        bugNote = ""
+        showBugReport = false
+        if saveError == lostReportError { saveError = nil }
+    }
+
     /// Return in the sheet: save the note with its evidence. `another` keeps the sheet open, empty, for the next.
     func saveBug(another: Bool = false) {
         let note = bugNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !note.isEmpty else { return cancelBug() }
         showBugReport = another
         bugNote = ""
-        guard !note.isEmpty else { return }
         SessionLog.shared.event("bug", ["note": note, "another": another])
         let check = ReportSave()
         let writer = BugReportWriter(
@@ -47,6 +54,7 @@ extension AppModel {
             copySessionLog: true, writeReportJSON: true)
         let screen = replayOpen ? "replay" : "live", context = bugContext(), position = SessionLog.shared.position
         let (audio, rate) = capture.last(seconds: replaySeconds)
+        let state = "\(screen), \(audio.count) samples at \(Int(rate)) Hz from \(mic?.name ?? "none")"
         Task.detached {
             let report = await writer.save(
                 note: note, screen: screen, context: context, screenshotPNG: nil, log: position,
@@ -57,19 +65,22 @@ extension AppModel {
                     return [name]
                 })
             await MainActor.run {
+                let name = report.folder.isEmpty ? report.id.uuidString : report.folder
                 switch check.outcome {
                 case .saved:
                     self.saveError = nil
                 case .incomplete(let why):
-                    self.saveError = "Report \(report.folder) saved without all its evidence: \(why)"
+                    self.saveError = "Report \(name) saved without all its evidence: \(why) (\(state))"
                 case .lost(let why):
                     Log.app.error("bug report not saved: \(why, privacy: .public)")
                     // Before whatever is being typed since, if anything.
                     self.bugNote = [note, self.bugNote].filter { !$0.isEmpty }.joined(separator: "\n")
-                    self.saveError = "Report not saved; ⌘I has your note: \(why)"
+                    self.saveError = "Report not saved; ⌘I has your note: \(why) (\(state))"
+                    self.lostReportError = self.saveError
                     return
                 }
-                Log.app.info("bug report \(report.folder, privacy: .public): \(note, privacy: .public)")
+                Log.app.info("bug report \(name, privacy: .public): \(note, privacy: .public)")
+                guard !report.folder.isEmpty else { return }
                 self.bugSaved = report.folder
                 DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
                     MainActor.assumeIsolated { if self.bugSaved == report.folder { self.bugSaved = nil } }

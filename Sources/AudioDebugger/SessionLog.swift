@@ -63,8 +63,8 @@ final class SessionLog: @unchecked Sendable {
             guard JSONSerialization.isValidJSONObject(line),
                 let data = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys])
             else { return }
-            handle?.write(data)
-            handle?.write(Data([0x0A]))
+            try? handle?.write(contentsOf: data)
+            try? handle?.write(contentsOf: Data([0x0A]))
         }
     }
 

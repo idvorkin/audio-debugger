@@ -22,12 +22,15 @@ exactly what I heard.
 - Scenario: The report did not save
   - Given the disk is full, or the app's folder cannot be written
   - When I press ⌘I, type a note and press Return
-  - Then a red line I can copy says the report was not saved and why, nothing says "Saved report", and ⌘I shows my
-    note again
+  - Then a red line I can copy says the report was not saved, why, and the screen, the mic and the audio's length and
+    rate, nothing says "Saved report", and ⌘I shows my note again
+  - And Esc in the sheet discards the note and clears that line; a line about a sample, an incomplete report or any
+    other failure stays
 - Scenario: Part of the evidence did not save
   - Given the note was saved and the sound was not
   - When the report is done
-  - Then a red line I can copy names the report and what is missing from it
+  - Then a red line I can copy names the report (by its id when it has no folder), what is missing from it ("the
+    sound", "the session log", "report.json" or "the whole evidence folder") and why, with the same state
 - Scenario: Typing is not the transport
   - Given the report sheet is open
   - When I type "r", "space" or "1"
