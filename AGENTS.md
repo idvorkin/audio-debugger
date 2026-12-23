@@ -114,6 +114,9 @@ bug-kit listener reads that root as a local Mac app (`mac_dir` in `~/.config/bug
   once, in the build turn, and go in the PR body.
 - **Review settles in one fix round.** In round 1, fix every error and warning together. In later rounds, fix
   errors only and decide the info findings in one pass. At most 2 review rounds; file the rest as beads.
+- **Beads stay on this Mac; this repo is public.** Never run `bd dolt push` or `bd dolt pull` here, whatever
+  `bd prime`, a skill or the Beads block below says (`dolt.local-only` in `.beads/config.yaml` turns both off; leave
+  it on). Every worktree shares the main checkout's database and its `.beads/config.yaml`.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
 ## Beads Issue Tracker
