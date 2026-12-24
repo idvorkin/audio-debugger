@@ -202,7 +202,10 @@ ios-project:
 ios-build: ios-project
     #!/usr/bin/env bash
     set -uo pipefail
-    cockpit=$(scripts/cockpit-url.sh) || cockpit=""  # it says on stderr that this build never looks for updates
+    cockpit=$(scripts/cockpit-url.sh) || {
+      cockpit=""
+      echo "warning: building without a Cockpit address: this app never looks for updates" >&2
+    }
     xcodebuild -project iOS/AudioDebuggerPhone.xcodeproj -scheme AudioDebuggerPhone \
       -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
       BUGKIT_COCKPIT_URL="$cockpit" BUGKIT_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude='*')" build 2>&1 | just _xcb

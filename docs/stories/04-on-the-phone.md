@@ -174,6 +174,8 @@ BugKit 0.4.19 (`0547ace`, bug-kit bug-0fb) rechecks a saved offer's channel, so 
 `just test`, `just app` and the iOS build (BUILD SUCCEEDED) pass, device check pending.
 BugKit 0.4.20 (`3a62047`) logs the Install tap's outcome and falls back to Safari's /builds page; `just app` and the
 iOS simulator build pass, device check pending.
+The Cockpit's address comes from `BUGKIT_COCKPIT_URL`, else `~/.config/bug-kit/cockpit-url.local` (setting added in
+`99e0a63`), host-tested by `scripts/test-cockpit-url.sh`; an iOS build showing the address in its Info.plist is pending.
 **Why**: Every app should check the Cockpit for a newer build and offer to install it over the web (bug-kit stories 035,
 036, 048).
 
@@ -210,7 +212,7 @@ debug with the newest build without going to the /builds page.
   - When `just ota` runs on it
   - Then /builds lists `audio-debugger-<sha8>-branch.ipa`
 - Scenario: The Cockpit's address is missing
-  - Given no Cockpit address in `BUGKIT_COCKPIT_URL` or a `cockpit-url.local` file
+  - Given no Cockpit address in `BUGKIT_COCKPIT_URL` or `~/.config/bug-kit/cockpit-url.local`
   - When `just device` or `just ota` runs
   - Then it stops before building and names both places to set one
 

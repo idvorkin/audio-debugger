@@ -43,10 +43,9 @@ AVAudioEngine input tap; no aggregate device on iOS, and it runs in the backgrou
   checkout's, so the lane's pinned worktree needs no copy); without one it stops before building and says how to
   name the phone (`xcrun devicectl list devices` shows the id). `just test` fails a branch that commits a device UDID
   (8 hex digits, a dash, 16 hex digits).
-- **The Cockpit's address is a setting**, not in the project: `BUGKIT_COCKPIT_URL`, else the untracked
-  `scripts/cockpit-url.local` (this checkout's, else the main checkout's), else `~/.config/bug-kit/cockpit-url.local`
-  (`scripts/cockpit-url.sh`). `just device` and `just ota` stop before building without one; `just ios-build` warns
-  and builds an app that never looks for updates.
+- **The Cockpit's address is a setting**, not in the project: `BUGKIT_COCKPIT_URL`, else
+  `~/.config/bug-kit/cockpit-url.local` (`scripts/cockpit-url.sh`). `just device` and `just ota` stop before building
+  without one; `just ios-build` warns and builds an app that never looks for updates.
 - **Build lane.** Every `ios-*` and `device` recipe runs under `~/tmp/agent/locks/build.lock` with
   `~/gits/mac-driver/bin/time-limit` (BUILD-TURN.md), from a worktree pinned to the commit. `device` takes the
   signing lock itself: never wrap it in that lock again. `test-sim` is the exception: no build.lock around it, and it builds nothing (run `just ios-build` first, in the lane).
