@@ -16,17 +16,18 @@ test:
     #!/usr/bin/env bash
     # pipefail: a failing suite must fail the recipe instead of hiding behind tail's exit 0.
     set -uo pipefail
-    # No device UDID in a tracked file: the repo is public (Igor, 2026-12-14; scripts/phone-udid.local holds it).
+    # No device UDID in a tracked file: the repo is public (scripts/phone-udid.local holds it).
     scripts/check-no-udids.sh; udids=$?
     scripts/test-ledger-column.sh; ledger=$?
+    scripts/test-cockpit-url.sh; cockpit=$?
     swift test -Xswiftc -load-plugin-library -Xswiftc "{{testing_macros}}" 2>&1 | grep -E "error:|✘|Test run" | tail -20
     rc=$?
-    [ "$udids" = 0 ] && [ "$ledger" = 0 ] || exit 1
+    [ "$udids" = 0 ] && [ "$ledger" = 0 ] && [ "$cockpit" = 0 ] || exit 1
     exit $rc
 
 swift_files := "Sources Tests iOS scripts Package.swift"
 
-# Format every Swift file in place to the house style (.swift-format, as magic-monitor-native).
+# Format every Swift file in place to the house style (.swift-format).
 fmt:
     swift format format -i -r {{swift_files}}
 
@@ -183,11 +184,12 @@ iphone_udid := `scripts/phone-udid.sh 2>/dev/null || true`
 ota:
     #!/usr/bin/env bash
     set -uo pipefail
+    cockpit=$(scripts/cockpit-url.sh) || exit 1
     swift package --force-resolved-versions resolve || exit $?
     ota=.build/checkouts/bug-kit/scripts/ota-build.sh
     [ -x "$ota" ] || { echo "ota: no executable BugKit uploader at $ota" >&2; exit 69; }
     exec "$ota" --project iOS/AudioDebuggerPhone.xcodeproj --scheme AudioDebuggerPhone --name audio-debugger \
-      --derived build/ota --before 'just ios-project'
+      --derived build/ota --before 'just ios-project' --setting BUGKIT_COCKPIT_URL="$cockpit"
 
 # Generate the iOS Xcode project from iOS/project.yml (xcodegen; not checked in), resolving BugKit at the revision
 # the Mac's committed Package.resolved pins.
@@ -200,9 +202,10 @@ ios-project:
 ios-build: ios-project
     #!/usr/bin/env bash
     set -uo pipefail
+    cockpit=$(scripts/cockpit-url.sh) || cockpit=""  # it says on stderr that this build never looks for updates
     xcodebuild -project iOS/AudioDebuggerPhone.xcodeproj -scheme AudioDebuggerPhone \
       -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios \
-      BUGKIT_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude='*')" build 2>&1 | just _xcb
+      BUGKIT_COCKPIT_URL="$cockpit" BUGKIT_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude='*')" build 2>&1 | just _xcb
     grep -q "BUILD SUCCEEDED" build/ios/xcodebuild.log
 
 # xcodebuild's output for a person: errors only. The whole raw output is kept in build/ios/xcodebuild.log, and pass
@@ -217,9 +220,9 @@ _xcb:
 # ad-egf: bug-kit's with-simulator.sh (bug-kit #47, #180) shares the Mac's simulators by lock. It holds this one's
 # lock (~/tmp/agent/locks/sim-audio-debugger-iphone.lock), so a second run waits instead of taking it over and no
 # other app shuts it down (up to 10 minutes for that lock); it waits (up to 10 more) for room under the Mac's cap of
-# booted simulators, other apps' too (Context Grabber keeps one per build lane booted), and to make room shuts down
+# booted simulators, other apps' too (another app may keep one per build lane booted), and to make room shuts down
 # only an idle one no run holds, never a held one; it boots ours and shuts it down however this ends. No build.lock
-# around it: that is Context Grabber's lane-1 lock. So it builds nothing: run `just ios-build` first, in the lane.
+# around it: that is the first build lane's lock. So it builds nothing: run `just ios-build` first, in the lane.
 #
 # The selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`, made on first use), muted, then the
 # app's log. The simulator's mic is the Mac's default input. Shuts the simulator down however it ends.
@@ -284,6 +287,7 @@ device target="phone":
 _device-locked device:
     #!/usr/bin/env bash
     set -uo pipefail
+    cockpit=$(scripts/cockpit-url.sh) || exit 1
     just ios-project || exit 1
     # bug-kit's signing guard, the pinned version's (resolved every time, so a stale checkout never runs). Since
     # BugKit 0.4.14 (bug-kit story 029) it signs with the Mac's App Store Connect key (ASC_KEY_* in the environment,
@@ -295,7 +299,7 @@ _device-locked device:
     bash "$guard" xcodebuild -project iOS/AudioDebuggerPhone.xcodeproj -scheme AudioDebuggerPhone \
       -destination "platform=iOS,id={{device}}" -derivedDataPath build/ios -configuration Release \
       -allowProvisioningUpdates -allowProvisioningDeviceRegistration \
-      BUGKIT_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude='*')" build 2>&1 | just _xcb
+      BUGKIT_COCKPIT_URL="$cockpit" BUGKIT_COMMIT="$(git describe --always --dirty --abbrev=40 --exclude='*')" build 2>&1 | just _xcb
     rc=${PIPESTATUS[0]}
     if [ "$rc" = 78 ]; then
       echo "error: No Accounts: Xcode lost the Apple ID. Stop, don't retry; Igor signs in at Xcode › Settings › Accounts." >&2

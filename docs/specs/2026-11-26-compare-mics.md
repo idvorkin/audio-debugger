@@ -2,9 +2,8 @@
 
 Beads: ad-ppq (compare), ad-ejj (share a sample). Stories 017–019 in [05-comparing-mics.md](../stories/05-comparing-mics.md).
 
-Igor's steer (2026-11-26): "we will probably do the capture of all the streams. Then we can load them all and get some
-kind of view debugger to see the difference... comparison views... pick the best and the worst." Mac first; "1 after
-other is interesting idea on osx". iOS compare is dropped for now.
+The aim: capture all the streams, load them together, and see the difference in views that show the best and the worst.
+Mac first, where recording the mics one after another is worth trying too. iOS compare is dropped for now.
 
 So two pieces, two PRs:
 
@@ -80,7 +79,7 @@ manifest.json
     {"index": 1, "name": "MacBook Pro Microphone", "uid": "BuiltInMicrophoneDevice", "kind": "builtIn",
      "rate": 48000, "file": "1-macbook-pro-microphone.wav", "offset": 0.012, "started": 1795725525.25,
      "openMs": 126},
-    {"index": 2, "name": "Work iPhone igor Microphone", "uid": "…", "kind": "continuity",
+    {"index": 2, "name": "Example iPhone Microphone", "uid": "…", "kind": "continuity",
      "error": "the mic is not available to capture (unplugged?)", "openMs": 3010}
   ]
 }
@@ -91,14 +90,14 @@ Accelerate) encodes and decodes it, host-tested both ways, and rejects an unknow
 
 ## The score
 
-A port of context-grabber's `MicSound` (`native/ContextCore/Sources/ContextCore/Call/MicSound.swift`), exactly:
+A port of the score another app gives a call's mic, exactly:
 100 ms pieces; the floor is the 10th percentile of the pieces' levels, speech the 90th, speech only when 6 dB over
 the floor; SNR 50 points (30 dB full), floor 20 (−60 dBFS full, −30 none), clipping 15 (none full, 10 % of pieces
 none), dropouts 15 (none full, 20 % none); no speech scales the other three to 100.
 
 **One stream is one window**, not the median of 5 s windows: a 6–15 s take of a phrase is short, and splitting it
 would score the pause between words on its own. The host test pins the port with vectors produced by running
-Grabber's own `MicSound` (a recorded fixture, not hand-computed), so the two never drift.
+the original function (a recorded fixture, not hand-computed), so the two never drift.
 
 The score's floor (100 ms pieces) is labelled **score floor**, apart from the live readout's noise floor (50 ms
 frames over 20 s), so two different numbers never share a name.
@@ -130,7 +129,7 @@ Every viewer action has a key, in `KeyTable` and "Keys at a glance" together.
 
 ## Verification
 
-- Host: `Mic` kind mapping, `CaptureSet` round trip, offsets, the score port against Grabber's vectors, ranking.
+- Host: `Mic` kind mapping, `CaptureSet` round trip, offsets, the score port against the recorded vectors, ranking.
 - Selftest: `--capture-set together --capture-mics MacBook` takes a one-mic set and checks the manifest and WAV; the
   log says so.
 - **Limit**: on this Mac only the built-in mic can be opened by a script (the default input is AirPods; the others

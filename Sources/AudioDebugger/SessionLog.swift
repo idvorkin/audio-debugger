@@ -2,8 +2,8 @@ import BugKit
 import Foundation
 import QuartzCore
 
-/// Everything the app did, one JSON object per line, so a session can be reviewed from text (magic-monitor-native's
-/// session log). Written to `~/Library/Application Support/AudioDebugger/logs/session-<start>.jsonl`.
+/// Everything the app did, one JSON object per line, so a session can be reviewed from text.
+/// Written to `~/Library/Application Support/AudioDebugger/logs/session-<start>.jsonl`.
 ///
 /// Every line has `t` (wall clock, ISO 8601 with milliseconds, local zone), `mono` (seconds on the host clock) and
 /// `type`. Thread-safe: callers on any queue.

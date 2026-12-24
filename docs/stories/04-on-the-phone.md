@@ -8,7 +8,7 @@ stacked for a phone held upright, the Mac's layout on an iPad, every action a ta
 replay, pause, seek, toggles, restart, a report with its WAV). On the phone: pending Igor's go for a deploy.
 Replay opened during a call: e084072 (ad-j1k; host tests reproduce it, red before the fix; `just selftest 6
 MacBook` replay, pause, seek, restart and output switch unchanged; `just ios-build`. The call itself is phone-only).
-**Why**: "Lets build the iOS version of this too".
+**Why**: The Mac is not always there when a mic needs checking.
 
 **Use Case**: As Igor, I want the audio debugger on my phone, so that I can check a mic (the phone's own, a headset,
 a USB receiver) when the Mac is not with me.
@@ -43,9 +43,9 @@ gain or voice processing.
 **Summary**: The audio session's inputs are the mic list: a USB mic, else a wired headset's, else the built-in one;
 Bluetooth last, since opening AirPods' mic drops them to call quality.
 **Status**: In progress. The Bluetooth scenario's fix is on the mic-open-off-main branch (ad-pdv; just test, Mac
-selftest, iOS simulator selftest); its phone rung is pending Igor's next drive. Leaving the car's mic (ad-944):
-logging only so far (0deb926, 647ea6b; just test, iOS simulator selftest logs `audio_route`), the fix waits for the next
-drive's log. The other two scenarios: Planned.
+selftest, iOS simulator selftest); its phone rung is pending a check in a car. Leaving the car's mic (ad-944):
+logging only so far (0deb926, 647ea6b; just test, iOS simulator selftest logs `audio_route`), the fix waits for a
+log from a car. The other two scenarios: Planned.
 
 **Use Case**: As Igor, I want the phone to open the right mic by itself, so that my AirPods keep playing music in
 full quality while the phone's mic is measured.
@@ -69,12 +69,11 @@ full quality while the phone's mic is measured.
   - When I tap iPhone Microphone
   - Then the phone's mic is measured and the car leaves call mode, as it was before the app opened the car's mic
 
-**Notes**: ad-944 (2026-11-05, Igor in the Tesla: "it looks like I'm still connected to the Tesla even though I
-clicked iPhone"): the log and the screenshot show iPhone Microphone open and selected, but at 16 kHz, the car's
+**Notes**: ad-944 (in a car, the phone looked still connected to the car after iPhone Microphone was chosen): the log and the screenshot show iPhone Microphone open and selected, but at 16 kHz, the car's
 call-mode rate, so the output most likely stayed on the car's hands-free link. Not yet proven: `audio_route` (on
 each open, failed ones too) and `route_change` (every change, with its reason and the previous route) now log the
 inputs, outputs, session rate, preferred input, category, mode, options and whether other audio plays; the
-fix waits for that log from the next drive. Opening a mic runs off the main thread (ad-pdv): the car's mic took
+fix waits for that log from a car. Opening a mic runs off the main thread (ad-pdv): the car's mic took
 1.8 s to open, which MetricKit reported as a hang on 12d285f. The fix's commit (mic-open-off-main branch) logs each open's `ms`: the Mac's built-in
 mic takes 1.3 s too (selftest). Without the mic permission a device change only refreshes the list and opens nothing,
 so "Microphone access denied" stays up (host tests, `MicControllerTests`; not yet run with a real denied permission).
@@ -87,7 +86,7 @@ current, the AirPods-last choice. That the app stays responsive while a real rou
 **Summary**: Capture carries on while another app is on screen, so the last 20 s are there on return; the drawing
 stops meanwhile.
 **Status**: Planned
-**Why**: Igor chose background capture over foreground only (2026-10-29).
+**Why**: Igor chose background capture over foreground only.
 
 **Use Case**: As Igor, I want to switch apps and come back to replay what the mic just heard, so that I can check a
 call or a recording I made in another app.
@@ -109,7 +108,7 @@ call or a recording I made in another app.
 panel, drawn by `scripts/make-icon.swift` (`just icon`).
 **Status**: Done (12d285f; `just app` bundles the icns; installed on the iPhone, the Home Screen look is Igor's
 check)
-**Why**: "OK, add an icon too" (Igor, 2026-10-29).
+**Why**: The apps had no icon of their own.
 
 **Use Case**: As Igor, I want to find Audio Debugger by its look, so that I open it without searching.
 
@@ -132,8 +131,8 @@ tell builds apart.
 explicit override, `92` again after; a shallow clone failed the build, and with `STAMP_BUILD_NUMBER_OPTIONAL=1` built
 with `1` and a warning; a missing Info.plist failed the build with and without an override. Phone builds and archives
 still await verification. The effect on over-the-air replacement from /builds is unknown.
-**Why**: 2026-12-01: Igor's iPhone and /builds both showed Audio Debugger 1.0 (1), so no build could be told from
-another, and an over-the-air Install from /builds left the phone's build in place (Context Grabber #1585 hit the same).
+**Why**: The iPhone and /builds both showed Audio Debugger 1.0 (1), so no build could be told from
+another, and an over-the-air Install from /builds left the phone's build in place.
 
 **Use Case**: As Igor, I want every build to say which build it is, so that I can tell whether my phone runs the
 newest.
@@ -175,8 +174,8 @@ BugKit 0.4.19 (`0547ace`, bug-kit bug-0fb) rechecks a saved offer's channel, so 
 `just test`, `just app` and the iOS build (BUILD SUCCEEDED) pass, device check pending.
 BugKit 0.4.20 (`3a62047`) logs the Install tap's outcome and falls back to Safari's /builds page; `just app` and the
 iOS simulator build pass, device check pending.
-**Why**: Igor, 2026-12-14: "every app should check the Cockpit for a newer build and offer to install it … that one,
-I can install over the web" (bug-kit stories 035, 036, 048).
+**Why**: Every app should check the Cockpit for a newer build and offer to install it over the web (bug-kit stories 035,
+036, 048).
 
 **Use Case**: As Igor, I want the phone to tell me a newer build is on the Cockpit and install it in one tap, so that I
 debug with the newest build without going to the /builds page.
@@ -210,6 +209,10 @@ debug with the newest build without going to the /builds page.
   - Given a commit outside main
   - When `just ota` runs on it
   - Then /builds lists `audio-debugger-<sha8>-branch.ipa`
+- Scenario: The Cockpit's address is missing
+  - Given no Cockpit address in `BUGKIT_COCKPIT_URL` or a `cockpit-url.local` file
+  - When `just device` or `just ota` runs
+  - Then it stops before building and names both places to set one
 
 ## 027 — The phone build signs with the App Store Connect key
 
@@ -217,7 +220,7 @@ debug with the newest build without going to the /builds page.
 build never depends on the Apple ID signed into Xcode, and the key's values never show in its output.
 **Status**: BugKit 0.4.14 pinned (Mac and iOS) in 8937267; `just test` (host). The keyed phone build itself is a device
 check, pending: the devices and the signing lock were held by another build.
-**Why**: Igor, 2026-12-14: every signed build must use the App Store Connect API key, so device builds never depend
+**Why**: Every signed build must use the App Store Connect API key, so device builds never depend
 on the Apple ID signed into Xcode, which keeps getting wiped on this Mac (bug-kit story 029).
 **Issues**: ad-gla.
 

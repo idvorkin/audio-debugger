@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fails when a tracked file holds an Apple device's hardware UDID: 8 hex digits, a dash, 16 hex digits, what
 # `xcrun devicectl list devices` shows for an iPhone, iPad or watch. The repo is public, so device ids live only in the
-# gitignored scripts/phone-udid.local (Igor, 2026-12-14). Prints file:line, never the id itself. Run by `just test`.
+# gitignored scripts/phone-udid.local. Prints file:line, never the id itself. Run by `just test`.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)" || exit 2
 rc=0

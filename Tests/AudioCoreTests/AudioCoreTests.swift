@@ -90,7 +90,7 @@ private func noise(_ count: Int, amplitude: Float, seed: UInt64 = 1) -> [Float] 
 }
 
 // The sidecar's numbers as JSON prints them: an AirPods clip of 430,560 samples at 24 kHz is 17.94 s, which a
-// Double writes as 17.940000000000001 (seen on the Mac, 2026-11-24).
+// Double writes as 17.940000000000001.
 @Test func sidecarNumbersPrintShort() throws {
     func json(_ value: Double, _ places: Int) throws -> String {
         let data = try JSONSerialization.data(withJSONObject: ["v": jsonNumber(value, places: places)])

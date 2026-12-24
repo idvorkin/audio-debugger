@@ -24,9 +24,8 @@ private struct Vector {
     let clips: Int, dropouts: Int, score: Int
 }
 
-/// Produced by context-grabber's own `MicSound` (native/ContextCore/Sources/ContextCore/Call/MicSound.swift, one
-/// window: `add` the whole take, then `closeWindow`) on these same signals, 2026-11-26. The port must match it.
-private let grabberVectors: [Vector] = [
+/// Produced by the original function (one window: the whole take) on these same signals. The port must match it.
+private let originalVectors: [Vector] = [
     Vector(
         name: "speech48k", samples: speech(rate: 48000, seconds: 10), rate: 48000, pieces: 100, floorDB: -63.0103,
         speechDB: -13.4679, snrDB: 49.5425, peakDB: -10.4576, clips: 0, dropouts: 0, score: 100),
@@ -58,9 +57,9 @@ private func close(_ a: Double?, _ b: Double?) -> Bool {
     }
 }
 
-@Test(arguments: grabberVectors.map(\.name))
-func micScoreMatchesGrabber(_ name: String) throws {
-    let v = try #require(grabberVectors.first { $0.name == name })
+@Test(arguments: originalVectors.map(\.name))
+func micScoreMatchesTheOriginal(_ name: String) throws {
+    let v = try #require(originalVectors.first { $0.name == name })
     let r = MicScore.measure(v.samples, sampleRate: v.rate)
     #expect(r.pieces == v.pieces)
     #expect(close(r.floorDB, v.floorDB), "floor \(String(describing: r.floorDB))")
@@ -87,7 +86,7 @@ func micScoreMatchesGrabber(_ name: String) throws {
         .init(
             index: 1, name: "MacBook Pro Microphone", uid: "BuiltInMicrophoneDevice", kind: .builtIn, rate: 48000,
             file: "1-macbook-pro-microphone.wav", offset: 0.012, started: 100.25, openMs: 126),
-        .init(index: 2, name: "Work iPhone", uid: "x", kind: .continuity, openMs: 3010, error: "unplugged"),
+        .init(index: 2, name: "Example iPhone", uid: "x", kind: .continuity, openMs: 3010, error: "unplugged"),
     ]
     let data = try set.encoded()
     let back = try CaptureSet.decode(data)

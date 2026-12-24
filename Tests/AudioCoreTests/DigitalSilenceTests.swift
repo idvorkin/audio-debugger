@@ -38,7 +38,7 @@ import Testing
 }
 
 @Test func theLineNamesTheMicTheRunTheRateAndTheDevice() {
-    let uid = "AppleUSBAudioEngine:Jieli Technology:USB Composite Device:1201180C044AD10E:1"
+    let uid = "AppleUSBAudioEngine:Example Audio:USB Composite Device:0000000000000001:1"
     let zeros = MicSignal.zeros(seconds: 3.7).message(mic: "USBAudio1.0", uid: uid, rate: 48_000)
     #expect(
         zeros

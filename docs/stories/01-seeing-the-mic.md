@@ -6,7 +6,7 @@
 **Status**: Done (06c69ad, cb62d8a fallback on a mic that will not open; selftest: mic list and `--mic MacBook`;
 switching by key: run, Igor). The choice, the fallback, the re-plug and `--mic` are host tests since the
 humble/mic-controller branch (`MicControllerTests`); the selftest still opens a real mic.
-**Why**: "Mic selection is hard to change" (the Python app's dropdown).
+**Why**: Changing the mic took a dropdown in the Python app.
 
 **Use Case**: As Igor, I want to switch mics with one key, so that I can compare them while I talk.
 
@@ -35,10 +35,10 @@ frequency, pitch as a note, clip count, a gain hint, and a noise readout: floor,
 with a good / ok / poor band, H for what they mean.
 **Status**: Done (06c69ad; host tests for levels, noise floor, spectrum calibration, pitch, spectrogram; selftest log).
 Noise readout and H: in progress (9680129; host tests run on Linux, the Mac app cross-compiled, iOS type-checked;
-on the Mac, 2026-11-24: just test, lint, and the selftest on the OBSBOT mic logged the readout, floor -70, speech
+on the Mac: just test, lint, and the selftest on a USB camera's mic logged the readout, floor -70, speech
 -67, "no speech heard" in a quiet room; the band moving as someone talks and stops, and H opening, owed to a run).
-No reading prints "—" in the logs (ad-e8i): 8e7225e, host test `noReadingPrintsADashNotANumber`; selftest
-2026-11-28: the level log before the first buffer read `floor — speech — separation —`. The follow-up in
+No reading prints "—" in the logs (ad-e8i): 8e7225e, host test `noReadingPrintsADashNotANumber`; selftest:
+the level log before the first buffer read `floor — speech — separation —`. The follow-up in
 21b46eb has host coverage for decimal formatting. Its startup and disconnect logging still awaits live verification.
 
 **Use Case**: As Igor, I want to see my mic's level, noise and tone at a glance, so that I can set the gain and
@@ -149,7 +149,7 @@ the replay (the iPad's Folio keyboard has no Esc).
 replays) and `just ios-build`; the iPad keyboard check is still to do. BugKit's shared
 sheet (keyhelp-shared, BugKit 0.4.1): `just selftest` on the Mac again; drawn on the Mac and on the iPhone 17
 simulator, top and end of the list, the last key above Done. Swiping by hand and an iPad keyboard are not tried.
-**Why**: "Should probably show me keyboard shortcuts" (Igor, 2026-11-26).
+**Why**: The app should show its own keyboard shortcuts.
 
 **Use Case**: As Igor, I want to see every key without opening the repo, so that I can use the app from the
 keyboard on the Mac and the iPad.
@@ -208,11 +208,10 @@ selftest with no `mic_stalled` pass. A buffer stamped after a check's own clock 
 (ad-6p7, ad-5ty, ad-abi, 22ea599): host tests; `just app`, `just ios-build` and a muted selftest with no
 `mic_stalled` pass. The line is not formatted or changed while the phone app is in the background (ad-8fq,
 cbdb284): host test; `just app`, `just ios-build` and a muted selftest (`silence none`) pass; the background itself
-is the phone's to show. Live recovery, route attribution, the report's context and the Jieli receiver itself remain to
+is the phone's to show. Live recovery, route attribution, the report's context and the USB receiver itself remain to
 verify (run, Igor).
-**Why**: The Jieli USB receiver sent nothing but exact zeros on 2026-10-18 and 2026-11-24 (24 s and 17 s, -200 dB in
-every level line) and the app showed only a flat meter, the same as a silent room. The phone's calls with Larry hit
-the same signature on 2026-12-08 (context-grabber#1698).
+**Why**: A USB receiver can send nothing but exact zeros (-200 dB in every level line) for many seconds, and the app
+showed only a flat meter, the same as a silent room.
 
 **Use Case**: As Igor, I want the app to tell me when a mic is delivering digital silence, so that I check the
 transmitter or the cable instead of my voice or the room.

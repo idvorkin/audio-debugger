@@ -213,7 +213,7 @@ extension AppModel {
         return nil
     }
 
-    /// The mic's score (AudioCore's `MicScore`, Grabber's) for the sidecar; `score_floor_db` is not the readout's floor.
+    /// The mic's score (AudioCore's `MicScore`) for the sidecar; `score_floor_db` is not the readout's floor.
     nonisolated static func scoreFields(_ x: [Float], rate: Double) -> [String: Any] {
         let r = MicScore.measure(x, sampleRate: rate)
         var d: [String: Any] = [

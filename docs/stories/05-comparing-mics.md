@@ -9,8 +9,7 @@ time for the picker's seconds (10 s to start), into one capture set: a folder wi
 streams up.
 **Status**: Built in e845c84 (ad-ppq; host tests for the manifest, offsets, mic filter and score; a failed or
 silent mic left out of the offsets in 70bdc6b, host test). Selftest: a 2 s set of the built-in mic alone. Several mics at once, and AirPods left alone: to verify by Igor (run).
-**Why**: "we will probably do the capture of all the streams. Then we can load them all and get some kind of view
-debugger to see the difference" (Igor, 2026-11-26).
+**Why**: Every stream captured at once can be loaded together later, in a view that shows the difference.
 
 **Use Case**: As Igor, I want to record the same moment through every mic on the Mac, so that I can compare them on
 the same sound later.
@@ -40,7 +39,7 @@ the same sound later.
 on, for the picker's seconds each (6 s to start), with the same phrase to say on screen, into the same kind of capture set.
 **Status**: Built in e845c84 (ad-ppq). Selftest: a 2 s turn of the built-in mic. Bluetooth and iPhone turns, and
 Esc mid-run: to verify by Igor (run).
-**Why**: "1 after other is interesting idea on osx" (Igor, 2026-11-26): for mics that can't run together, and to
+**Why**: One after another is for mics that can't run together, and to
 compare the same words.
 
 **Use Case**: As Igor, I want every mic to hear me say the same phrase, one after another, so that I can compare mics
@@ -65,7 +64,7 @@ and A/B.
 **Status**: Built in 9737f0c (ad-ppq). Host test: a four-stream fixture set loads, ranks, aligns and maps A/B places.
 Selftest: the one-mic set just taken opens, 1 plays it raw, Esc Esc closes. Three mics, ⇥ by ear and ⌘O: to verify
 by Igor (run).
-**Why**: "comparison views... pick the best and the worst" (Igor, 2026-11-26).
+**Why**: Comparison views show which mic is best and which is worst.
 
 **Use Case**: As Igor, I want the mics side by side with a ranking, so that I can pick the best and see why the worst
 is worst.
@@ -93,8 +92,7 @@ mics chosen are remembered, and the seconds for each mode. Keys: 1–9 switch a 
 **Status**: Built in e0735e6 (host tests: safe mics on, risky off, remembered, digits, mode, seconds). Selftest: the
 picker opens with only the built-in mic on and both iPhones off; 1, T, → give the expected plan; Esc closes it with
 no mic opened. `docs/picker.png`. Including AirPods and Return: to verify by Igor (run).
-**Why**: "why didn't m cover the other ones? … pop up something asking me, or an option with sliders to pick which
-ones to capture from maybe with switches" (Igor, 2026-11-26).
+**Why**: M recorded some mics and not others without saying why; a list with a switch per mic lets me pick.
 
 **Use Case**: As Igor, I want to choose which mics go into a capture set, so that I can include AirPods or an iPhone
 when I mean to, and never by accident.
