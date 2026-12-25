@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the iPhone's hardware UDID: DEVICE=<udid>, else the untracked scripts/phone-udid.local, this checkout's or
 # else the main checkout's (so the build lane's pinned worktree needs no copy of its own). The id is never committed:
-# the repo is public (Igor, 2026-12-14); scripts/check-no-udids.sh, in `just test`, fails a branch that commits one.
+# the repo is public; scripts/check-no-udids.sh, in `just test`, fails a branch that commits one.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 common=$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)

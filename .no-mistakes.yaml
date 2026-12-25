@@ -6,7 +6,7 @@ commands:
 # No .github/workflows; `just test` (host AudioCore tests, ~2 s) is the whole local suite.
 no_ci: true
 
-# Igor's pipeline rules (2026-10-11, ~/tmp/agent/locks/PIPELINE-RULES.md): the test step is host-only; live checks
+# The pipeline rules (~/tmp/agent/locks/PIPELINE-RULES.md): the test step is host-only; live checks
 # are the driving session's.
 test:
   instructions: |

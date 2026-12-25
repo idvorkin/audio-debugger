@@ -3,7 +3,7 @@
 macOS app (SwiftUI + AVFoundation + Accelerate) for hearing and seeing what a microphone picks up: live waveform,
 spectrum, spectrogram, level meter, noise floor, pitch, and an always-on 20-second replay with pause, scrub, noise
 reduction and voice boost. The native port of `py/audio_scope.py` in idvorkin/settings, which went unresponsive
-(Qt drawing, FFTs and noise reduction all on one thread under the GIL). Built on magic-monitor-native's pattern.
+(Qt drawing, FFTs and noise reduction all on one thread under the GIL). Built on the pattern of Igor's other Mac apps.
 `Sources/AudioCore/` is the platform-free module (levels, FFT spectrum, pitch, replay ring, transport, denoise, voice
 boost, spectrogram pixels, the mic choice and `MicController`'s open, fallback and retry chain);
 `Sources/AudioDebugger/` is the app. A plain SwiftPM package.
@@ -18,12 +18,12 @@ new one and run it until 2027-01-14.
 | Command | What it does |
 |---|---|
 | `just test` | host tests for AudioCore, about two seconds |
-| `just fmt` / `just lint` | swift-format to the house style (`.swift-format`, magic-monitor-native's); lint adds SwiftLint (force unwraps, casts, tries). Run `just fmt` before committing |
+| `just fmt` / `just lint` | swift-format to the house style (`.swift-format`); lint adds SwiftLint (force unwraps, casts, tries). Run `just fmt` before committing |
 | `just test-full` | `lint`, then `test`: the whole host rung |
 | `just selftest [seconds] [mic]` | builds, opens the app hidden and **muted**, captures for `seconds`, scripts replay → pause → seek → toggles → restart, prints the log. `just selftest 6 MacBook` picks the built-in mic |
 | `just run` | release build wrapped into `build/Audio Debugger.app`, signed with the Apple Development identity, opened |
 | `just live-install` | symlinks `/Applications/Audio Debugger.app` to the build |
-| `just screenshots [mic]` | the README's `docs/live.png` and `docs/replay.png`: the app in the background (no focus taken), muted, ~15 s, captured with `screencapture -l` |
+| `just screenshots [mic]` | the README's `docs/live.png` and `docs/replay.png`: the app in the background (no focus taken), muted, ~15 s, captured with `screencapture -l`. The mic buttons show the connected devices' names: use example names in a picture that is committed |
 | `just logs` / `just session-log` | the app's os log, streamed / the newest session log (JSON Lines, everything the app saw and did) |
 | `just ios-build` | generates `iOS/AudioDebuggerPhone.xcodeproj` from `iOS/project.yml` (xcodegen) and builds for the simulator; errors only, the full output in `build/ios/xcodebuild.log` |
 | `just test-sim [seconds]` | the selftest's flow on a headless iPhone simulator (`audio-debugger-iphone`), muted; its mic is the Mac's default input. Builds nothing: run `just ios-build` first. Runs beside other repos' booted simulators (bug-kit's `with-simulator.sh`) |
@@ -38,24 +38,26 @@ AVAudioEngine input tap; no aggregate device on iOS, and it runs in the backgrou
 
 - **After changing anything in `Sources/AudioDebugger` outside `Mac/`, run `just ios-build` as well as `just app`.**
   iOS files may use `@State`; shared files may not.
-- **Device ids are never committed** (Igor, 2026-12-14): the repo is public. `just device` finds the phone by
+- **Device ids are never committed**: the repo is public. `just device` finds the phone by
   `DEVICE=<udid>` or a udid argument, else the gitignored `scripts/phone-udid.local` (this checkout's, else the main
   checkout's, so the lane's pinned worktree needs no copy); without one it stops before building and says how to
   name the phone (`xcrun devicectl list devices` shows the id). `just test` fails a branch that commits a device UDID
-  (8 hex digits, a dash, 16 hex digits). The id was in the justfile until then; old commits keep it, because the
-  history is not rewritten.
+  (8 hex digits, a dash, 16 hex digits).
+- **The Cockpit's address is a setting**, not in the project: `BUGKIT_COCKPIT_URL`, else
+  `~/.config/bug-kit/cockpit-url.local` (`scripts/cockpit-url.sh`). `just device` and `just ota` stop before building
+  without one; `just ios-build` warns and builds an app that never looks for updates.
 - **Build lane.** Every `ios-*` and `device` recipe runs under `~/tmp/agent/locks/build.lock` with
   `~/gits/mac-driver/bin/time-limit` (BUILD-TURN.md), from a worktree pinned to the commit. `device` takes the
   signing lock itself: never wrap it in that lock again. `test-sim` is the exception: no build.lock around it, and it builds nothing (run `just ios-build` first, in the lane).
 - **The Mac's simulators are shared by lock** (bug-kit's rule, ad-egf; it replaced "one simulator at a time"): this
   repo boots only its own, `audio-debugger-iphone`, and only through bug-kit's `with-simulator.sh` (`just
   test-sim` does), which holds its lock, waits for room under the Mac's cap and shuts it down after. Other repos'
-  simulators (Context Grabber keeps one per build lane booted) are never yours to shut down; with-simulator.sh
+  simulators (another app may keep one per build lane booted) are never yours to shut down; with-simulator.sh
   reclaims only an idle one no run holds. `just ios-build` builds for the simulator without booting any.
 - **The session is `.playAndRecord`, `.measurement`, `.mixWithOthers`**, configured once at launch: no automatic
   gain, and background capture is not cut off by other apps' audio. Dictation in bug reports is off, as it would
   take over that session.
-- **Capture runs in the background** (`UIBackgroundModes audio`, Igor's choice 2026-10-29); `AppModel.onScreen` stops
+- **Capture runs in the background** (`UIBackgroundModes audio`, Igor's choice); `AppModel.onScreen` stops
   the 30 Hz readings meanwhile.
 - Phone deploys only when Igor asks; iPad only when he asks for the iPad.
 
@@ -76,7 +78,7 @@ AVAudioEngine input tap; no aggregate device on iOS, and it runs in the backgrou
 | capture | `Capture` | `AVCaptureSession` on the mic by UID, mono float32 at the device rate, into a 20 s `RingBuffer` and a 4096-sample scope window under one lock. **Not AVAudioEngine**: on macOS its input runs through a private aggregate device, and on an input-only USB mic that delivered only zeros |
 | readings | `AppModel.tick` | 30 Hz on the main thread: RMS, peak, held peak, noise floor and speech level (`AudioCore/NoiseMetrics`, percentiles of the last 20 s), FFT spectrum, pitch, a spectrogram column. Microseconds with vDSP |
 | samples | `Sample` | S: the last 20 s, raw, to `samples/<time>/sample.wav` with a `sample.json` of its measured levels (50 ms frames); H opens `docs/noise.html`, which `just app` bundles |
-| capture sets | `CaptureSets`, `AudioCore/CaptureSet`, `AudioCore/MicScore` | Mac, M / ⇧M: one `Capture` per mic switched on in the picker (`AudioCore/CapturePlan`; Bluetooth and Continuity start off), at once (the take starts once all have opened or failed) or in turn with a phrase; `captures/<time>/` holds a WAV and sidecar (with the score) per mic and `manifest.json`. `MicScore` is context-grabber's `MicSound`, pinned by its vectors. Spec: `docs/specs/2026-11-26-compare-mics.md` |
+| capture sets | `CaptureSets`, `AudioCore/CaptureSet`, `AudioCore/MicScore` | Mac, M / ⇧M: one `Capture` per mic switched on in the picker (`AudioCore/CapturePlan`; Bluetooth and Continuity start off), at once (the take starts once all have opened or failed) or in turn with a phrase; `captures/<time>/` holds a WAV and sidecar (with the score) per mic and `manifest.json`. `MicScore` is pinned by recorded vectors. Spec: `docs/specs/2026-11-26-compare-mics.md` |
 | replay | `Player` | its own `AVAudioEngine` on the default output or, on the Mac, the output chosen with O (`AudioCore/Output`'s `OutputChoice`, remembered; an unplugged choice falls back to the default), an `AVAudioSourceNode` pulling the clip through `Transport` on the render thread; mono into the main mixer feeds both ears. Pause, seek and processing swaps are state changes |
 | processing | `AudioCore/Processing` | off the main thread, cached per toggle combination: `denoise` (spectral gating, profile from the quietest 20 % of frames inside the clip) and `voiceBoost` (90 Hz–7.5 kHz band, loud-frame leveling to -16 dBFS, tanh soft limit) |
 
@@ -98,7 +100,7 @@ bug-kit listener reads that root as a local Mac app (`mac_dir` in `~/.config/bug
   Maths goes in AudioCore with a host test; the app layer stays thin. Say which rung you used.
 - **Instrument before theorizing.** Log first (`Log.*`, `privacy: .public`), run, read, then fix from evidence.
   Both capture bugs so far (an engine-restart loop, then all-zero input) were found from the selftest log.
-- **Check the mic before blaming the code.** The USB mic (Jieli `USBAudio1.0`, likely a wireless receiver) has gone
+- **Check the mic before blaming the code.** A USB mic (`USBAudio1.0`, likely a wireless receiver) has gone
   silent (digital zeros) and dropped off the bus by itself. Compare against `just selftest 6 MacBook`.
 - **Keyboard first.** Every action has a key (see `Keys` and the stories); the mouse is never required.
 - **Edit files with the Read, Edit and Write tools**, not sed or Python in the shell. Never `git add -A`.
@@ -107,7 +109,7 @@ bug-kit listener reads that root as a local Mac app (`mac_dir` in `~/.config/bug
   himself (⇧⌘S or the share sheet: the system's AirDrop, Messages, Mail…); the app never sends anything on its own.
 - **`NoiseMetrics.swift` stays free of Accelerate**, so its maths (and `decibels`) builds and tests on Linux too.
 - **`docs/noise.html` quotes the separation bands** (`Separation` in NoiseMetrics): change them together.
-- **One no-mistakes run per train** (Igor, 2026-10-11, `~/tmp/agent/locks/PIPELINE-RULES.md`), always through
+- **One no-mistakes run per train** (`~/tmp/agent/locks/PIPELINE-RULES.md`), always through
   `~/gits/mac-driver/bin/pipeline-slot`. Finish the whole stack before the first push to the gate. Don't push while a
   run is in flight, unless review or test asked for that fix. Never restart the no-mistakes daemon or reboot while
   runs are active. Its test step is host-only (`.no-mistakes.yaml`): live simulator, phone and mic checks happen

@@ -1,10 +1,10 @@
 import Foundation
 
-/// Stories 017-019: how a mic sounded over one take, scored 0-100. A port of context-grabber's `MicSound`
-/// (native/ContextCore/Sources/ContextCore/Call/MicSound.swift), exactly, with a whole take as its one window: every
+/// Stories 017-019: how a mic sounded over one take, scored 0-100. A port of the score
+/// another app gives a call's mic, exactly, with a whole take as its one window: every
 /// tenth of a second is a piece (its RMS and peak, whether it clipped, whether it was digital silence); the floor is the
 /// quiet pieces' level (10th percentile), speech the loud ones' (90th), counted only 6 dB over the floor. The host test
-/// pins it with vectors from Grabber's own function. Plain loops, no Accelerate, like NoiseMetrics.
+/// pins it with vectors from the original function. Plain loops, no Accelerate, like NoiseMetrics.
 ///
 /// Its floor is the **score floor** (100 ms pieces over the take), not the live readout's noise floor (50 ms frames
 /// over 20 s): the two are shown under different names.

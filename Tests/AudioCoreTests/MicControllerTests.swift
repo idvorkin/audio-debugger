@@ -9,7 +9,7 @@ import Testing
 private let builtIn = Mic(uid: "builtin", name: "MacBook Pro Microphone", kind: .builtIn)
 private let usb = Mic(uid: "usb", name: "USBAudio1.0", kind: .usb)
 private let wired = Mic(uid: "wired", name: "Headset Microphone", kind: .wired)
-private let car = Mic(uid: "car", name: "Model Y", kind: .bluetooth)
+private let car = Mic(uid: "car", name: "Car Kit", kind: .bluetooth)
 private let airPods = Mic(uid: "airpods", name: "AirPods Pro", kind: .bluetooth)
 
 private func at(_ seconds: Double) -> Date { Date(timeIntervalSinceReferenceDate: 1_000_000 + seconds) }
@@ -120,7 +120,7 @@ private func started(on m: Mic, list: [Mic]) -> MicController {
     #expect(c.mic == nil)
     #expect(c.opened(generation: 3, rate: 48_000, now: at(11)) == [.didOpen(usb, rate: 48_000, ms: 500)])
     #expect(c.mic == usb)
-    #expect(c.error == "Model Y: fake mic refused")
+    #expect(c.error == "Car Kit: fake mic refused")
 }
 
 // MARK: Failures while opening (S4, S5)

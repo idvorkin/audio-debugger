@@ -9,8 +9,8 @@ transport; selftest: open, pause holds, seek; by ear: ad-dsc). Keys R / T / Y fo
 bcaa22a (ad-49f); host test for the key-to-seconds table, R and Y verified on `just selftest`. Another mic starts
 an empty replay, the same mic reopening keeps it: a47b51c (host tests, red before the fix; `just app` and
 `just ios-build` compile; switching two real mics: to verify by Igor, run).
-**Why**: "Can I always replay the last 20 seconds?"; "replay should have 20, 10, 5 s and bring up a playback bar
-and waveform"; "obvious replay keys" (Igor, 2026-11-25): R was 20 s and F 5 s, which nobody could guess.
+**Why**: The last 20 seconds should always be there to replay, as 20, 10 or 5 s, with a playback bar and a waveform, on
+obvious keys: R was 20 s and F 5 s, which nobody could guess.
 
 **Use Case**: As Igor, I want to hear what I just said without having pressed record, so that I know how I sound.
 
@@ -42,7 +42,7 @@ and waveform"; "obvious replay keys" (Igor, 2026-11-25): R was 20 s and F 5 s, w
 **Summary**: Space pauses and resumes; A starts over; the scrubber, a click or drag on the waveform, and the arrow
 keys seek.
 **Status**: Done (06c69ad; host test for the transport; selftest: pause holds, seek to the middle, restart)
-**Why**: "When replay I should have pause, replay, and a scrubber bar".
+**Why**: A replay needs pause, start over and a scrubber.
 
 **Use Case**: As Igor, I want to stop and go back to one word, so that I can listen to it again.
 
@@ -67,7 +67,7 @@ keys seek.
 live, keeping the place, to compare.
 **Status**: Done (06c69ad, cb62d8a brief speech and dropouts; host tests: voice over hiss improves by more than
 15 dB, one second of speech in twenty levelled to target; selftest: both toggles, place kept, 20 ms for 5 s)
-**Why**: "Let's boost voice and apply some noise cancellation algos on replay as well".
+**Why**: The voice should be boosted and the noise reduced on replay too.
 
 **Use Case**: As Igor, I want a quiet, hissy mic to sound like my voice on replay, so that I can judge the words and
 not the hiss.
@@ -92,14 +92,14 @@ replay, off the main thread. Without either, the clip is normalized to -1 dBFS p
 **Summary**: S saves the last 20 s the mic heard, raw, as a WAV with a JSON sidecar of what was measured: noise
 floor, median, speech level, separation and its band, peak, clipped samples, mic, rate, commit.
 **Status**: In progress (9680129; the sidecar's maths: host tests on Linux, and run over a 60 s 16 kHz
-recording: floor -61.7, speech -16.2, separation 45.5 dB GOOD; the app layer cross-compiled for macOS. On the Mac,
-2026-11-24, the selftest saved `sample.wav` (48 kHz mono float32) and `sample.json` with numbers in tenths. Later
-that day the selftest on AirPods (24 kHz) wrote `"seconds" : 17.940000000000001` for a clip under 20 s; seconds now
+recording: floor -61.7, speech -16.2, separation 45.5 dB GOOD; the app layer cross-compiled for macOS. On the Mac
+the selftest saved `sample.wav` (48 kHz mono float32) and `sample.json` with numbers in tenths. Later
+the selftest on AirPods (24 kHz) wrote `"seconds" : 17.940000000000001` for a clip under 20 s; seconds now
 print in hundredths (host test `sidecarNumbersPrintShort`, then the selftest on AirPods wrote `13.94`). S revealing
 the WAV in Finder owed to a run). Share and Reveal (ad-ejj) built in 0e16634: selftest logs Share handing over
 `sample.wav sample.json`, both on disk; `just ios-build`. The share sheet itself, on the Mac and the iPhone: to
 verify by Igor (run). The red line for a sample that did not save: fac804d (both apps compile; to verify by run)
-**Why**: "So I could take my live samples and maybe save them": a room or a mic, kept to compare later.
+**Why**: Live samples worth saving: a room or a mic, kept to compare later.
 
 **Use Case**: As Igor, I want to keep the last 20 seconds with its numbers, so that I can compare mics and rooms
 later, or hand the clip to another tool.
@@ -153,7 +153,7 @@ the built-in speakers, O, and the remembered choice restored. Two real outputs, 
 the choice: to verify by Igor (run); this Mac had only its speakers. iOS output row (ad-8ev): built in 94098f6,
 `just ios-build` passes; the simulator selftest not run (other sessions' simulators were booted); on the phone: to
 verify by Igor.
-**Why**: "audio debugger also lets select speakers independent of mic" (Igor, 2026-11-26): test the USB mic while
+**Why**: The speakers should be chosen apart from the mic: test the USB mic while
 listening on the Mac's speakers, or the built-in mic on headphones, without changing the Mac's own output.
 
 **Use Case**: As Igor, I want replay on the headphones I choose whatever mic is open, so that I can listen closely

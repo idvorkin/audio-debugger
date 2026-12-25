@@ -8,7 +8,7 @@ let package = Package(
     products: [.library(name: "AudioCore", targets: ["AudioCore"])],
     dependencies: [
         // The shared bug-report library (format, store, crash capture, log pruning, What's new, About), as
-        // magic-monitor-native uses it. A release tag, exactly: every app and the Mac's listener share one format.
+        // the other apps use it. A release tag, exactly: every app and the Mac's listener share one format.
         .package(url: "https://github.com/idvorkin/bug-kit", exact: "0.4.20")
     ],
     targets: [

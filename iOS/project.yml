@@ -63,7 +63,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         SWIFT_VERSION: "5.0"  # as the Mac target: AVFoundation's callbacks are not Sendable-annotated
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: 45P6D3439T  # as magic-monitor-native
+        DEVELOPMENT_TEAM: 45P6D3439T
         ENABLE_USER_SCRIPT_SANDBOXING: NO  # the scripts read the git checkout
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     # BugKit's private CloudKit delivery, into the container the other apps and the Mac's reader share. Automatic
@@ -81,8 +81,9 @@ targets:
         # BugKit's About; the justfile passes BUGKIT_COMMIT (the full commit, "-dirty" too) on every build.
         BugKitCommit: $(BUGKIT_COMMIT)
         BugKitRepositoryURL: https://github.com/idvorkin/audio-debugger
-        # Story 025: the Cockpit whose /builds the Updates row and the automatic check read (Larry's, over Tailscale).
-        BugKitCockpitURL: https://c-5004.squeaker-teeth.ts.net
+        # Story 025: the Cockpit whose /builds the Updates row and the automatic check read. The justfile
+        # passes BUGKIT_COCKPIT_URL (scripts/cockpit-url.sh); empty, the app has no Updates row and never checks.
+        BugKitCockpitURL: $(BUGKIT_COCKPIT_URL)
         NSMicrophoneUsageDescription: Audio Debugger shows and replays what your microphone hears. Audio stays on this device unless you send a bug report.
         # The always-on 20 s replay keeps capturing while another app is on screen.
         UIBackgroundModes: [audio]
