@@ -106,6 +106,8 @@ final class AppModel {
     /// Where the open set was loaded from (⌘O can open one outside `captures/`), for Reveal.
     var comparisonFolder: URL?
     var playingRow: Int?
+    /// Story 022: the replay is a dictation, whose length, and so its position, is never logged or reported.
+    var playingDictation: Bool { playingRow != nil && comparison?.kind == .dictations }
     var previousRow: Int?
     var comparisonError: String?
 
@@ -492,10 +494,15 @@ final class AppModel {
     func togglePlay() {
         guard replayOpen else { return replay(seconds: replaySeconds) }
         player.togglePlay()
-        SessionLog.shared.event(
-            player.transport.playing ? "play" : "pause", ["at": seconds(player.transport.position)])
+        let action = player.transport.playing ? "play" : "pause"
+        guard !playingDictation else {
+            SessionLog.shared.event(action)
+            Log.replay.info("\(action, privacy: .public)")
+            return
+        }
+        SessionLog.shared.event(action, ["at": seconds(player.transport.position)])
         Log.replay.info(
-            "\(self.player.transport.playing ? "play" : "pause", privacy: .public) at \(self.seconds(self.player.transport.position), format: .fixed(precision: 2), privacy: .public)s"
+            "\(action, privacy: .public) at \(self.seconds(self.player.transport.position), format: .fixed(precision: 2), privacy: .public)s"
         )
     }
 
@@ -513,7 +520,13 @@ final class AppModel {
     }
 
     func jump(seconds delta: Double) {
+        guard replayOpen else { return }
         seek(to: player.transport.position + Int(delta * clipRate))
+        guard !playingDictation else {
+            SessionLog.shared.event("jump", ["by": delta])
+            Log.replay.info("jump \(delta, privacy: .public)s")
+            return
+        }
         SessionLog.shared.event("jump", ["by": delta, "to": seconds(position)])
         Log.replay.info(
             "jump \(delta, privacy: .public)s to \(self.seconds(self.position), format: .fixed(precision: 2), privacy: .public)s"

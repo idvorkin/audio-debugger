@@ -158,7 +158,7 @@ enum SelfTest {
         _ = model.press(.character("1"), shift: false)
         try? await Task.sleep(for: .seconds(0.3))
         Log.selftest.info(
-            "wispr play 2 then 1: row \(model.playingRow.map { $0 + 1 } ?? 0) before \(model.previousRow.map { $0 + 1 } ?? 0) position \(model.seconds(model.position), format: .fixed(precision: 2), privacy: .public)s"
+            "wispr play 2 then 1: row \(model.playingRow.map { $0 + 1 } ?? 0) before \(model.previousRow.map { $0 + 1 } ?? 0) from the start \(model.seconds(model.position) < 0.5, privacy: .public)"
         )
         _ = model.press(.escape, shift: false)
         _ = model.press(.escape, shift: false)
