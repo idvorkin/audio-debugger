@@ -12,19 +12,7 @@ extension AppModel {
             let result = Result { try Comparison.load(folder) }
             await MainActor.run {
                 switch result {
-                case .success(let c):
-                    self.closeReplay()
-                    self.comparisonError = nil
-                    self.comparison = c
-                    self.comparisonName = name
-                    self.comparisonFolder = folder
-                    self.playingRow = nil
-                    self.previousRow = nil
-                    let ranked = c.rows.map { r in "\(r.stream.name) \(r.reading.map { "\($0.score)" } ?? "—")" }
-                    SessionLog.shared.event(
-                        "comparison_open", ["set": name, "rows": ranked, "mode": c.set.mode.rawValue])
-                    Log.app.info(
-                        "comparison \(name, privacy: .public): \(ranked.joined(separator: ", "), privacy: .public)")
+                case .success(let c): self.showComparison(c, name: name, folder: folder)
                 case .failure(let error):
                     Log.app.error(
                         "comparison \(name, privacy: .public) failed: \(String(describing: error), privacy: .public)")
@@ -32,6 +20,29 @@ extension AppModel {
                 }
             }
         }
+    }
+
+    /// Shows `c` in place of the panels: a capture set from `folder`, or Wispr Flow's dictations (story 022, no
+    /// folder, so ⌘R and ⇧⌘S fall back to the last sample). A capture set logs each row's
+    /// name, length and score; dictations log only how many there are.
+    func showComparison(_ c: Comparison, name: String, folder: URL?) {
+        closeReplay()
+        comparisonError = nil
+        comparison = c
+        comparisonName = name
+        comparisonFolder = folder
+        playingRow = nil
+        previousRow = nil
+        guard c.kind == .captureSet else {
+            SessionLog.shared.event("comparison_open", ["set": name, "count": c.rows.count])
+            Log.app.info("comparison \(name, privacy: .public): \(c.rows.count, privacy: .public) rows")
+            return
+        }
+        let rows = c.rows.map { r in
+            "\(r.stream.name) \(r.reading.map { "\($0.score)" } ?? "—") \(String(format: "%.1f", r.seconds))s"
+        }
+        SessionLog.shared.event("comparison_open", ["set": name, "rows": rows, "mode": c.set.mode.rawValue])
+        Log.app.info("comparison \(name, privacy: .public): \(rows.joined(separator: ", "), privacy: .public)")
     }
 
     /// ⌘O: choose a set under `captures/`.
@@ -54,17 +65,23 @@ extension AppModel {
         SessionLog.shared.event("comparison_closed")
     }
 
-    /// Digits: play ranked row `n` (0-based), raw, from the place on the set's timeline being heard now.
+    /// Digits: play row `n` (0-based), raw, from the place on the set's timeline being heard now. Dictations are
+    /// separate recordings, so each plays from its start.
     func playRow(_ n: Int) {
         guard let c = comparison, c.rows.indices.contains(n), !c.rows[n].samples.isEmpty else { return }
         let row = c.rows[n]
         var start = 0.0
         if let current = playingRow, replayOpen, c.rows.indices.contains(current) {
-            start = Comparison.position(seconds(position), from: c.rows[current], to: row)
+            if c.kind == .captureSet { start = Comparison.position(seconds(position), from: c.rows[current], to: row) }
             if current != n { previousRow = current }
         }
         playRaw(row.samples, rate: row.rate, at: start >= row.seconds ? 0 : start)
         playingRow = n
+        guard c.kind == .captureSet else {
+            SessionLog.shared.event("comparison_play", ["row": n + 1])
+            Log.replay.info("comparison: row \(n + 1, privacy: .public)")
+            return
+        }
         SessionLog.shared.event("comparison_play", ["row": n + 1, "mic": row.stream.name, "at": start])
         Log.replay.info(
             "comparison: row \(n + 1) \(row.stream.name, privacy: .public) from \(start, format: .fixed(precision: 2), privacy: .public)s"
@@ -82,6 +99,8 @@ private let rowColors: [Color] = [
     Color(red: 0.36, green: 0.62, blue: 0.95), Color(red: 0.95, green: 0.55, blue: 0.25),
     Color(red: 0.45, green: 0.8, blue: 0.45), Color(red: 0.85, green: 0.45, blue: 0.85),
     Color(red: 0.9, green: 0.8, blue: 0.3), Color(red: 0.4, green: 0.85, blue: 0.85),
+    Color(red: 0.9, green: 0.25, blue: 0.3), Color(red: 0.55, green: 0.35, blue: 0.95),
+    Color(red: 0.62, green: 0.45, blue: 0.32),
 ]
 
 func rowColor(_ i: Int) -> Color { rowColors[i % rowColors.count] }
@@ -91,20 +110,32 @@ struct CompareView: View {
 
     var body: some View {
         if let c = model.comparison {
+            let dictations = c.kind == .dictations
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text("Capture set \(model.comparisonName ?? "")").font(.headline)
-                    Text(
-                        "\(c.set.mode == .together ? "at once" : "in turn") · \(c.rows.count) mics · best first"
-                    ).foregroundStyle(.secondary)
+                    if dictations {
+                        // Story 022: Wispr Flow's dictations, as it saved them; not ranked, and no folder to share.
+                        Text("Recent Wispr Flow dictations").font(.headline)
+                        Text("\(c.rows.count) · newest first · as Wispr Flow saved them").foregroundStyle(.secondary)
+                    } else {
+                        Text("Capture set \(model.comparisonName ?? "")").font(.headline)
+                        Text(
+                            "\(c.set.mode == .together ? "at once" : "in turn") · \(c.rows.count) mics · best first"
+                        ).foregroundStyle(.secondary)
+                    }
                     Spacer()
-                    Text("1–9 listen (raw)   ⇥ A/B   ⌘O open   ⌘R reveal   ⇧⌘S share   Esc close").foregroundStyle(
-                        .secondary
+                    Text(
+                        dictations
+                            ? "1–9 listen (raw)   ⇥ back to the one before   W reload   Esc close"
+                            : "1–9 listen (raw)   ⇥ A/B   ⌘O open   ⌘R reveal   ⇧⌘S share   Esc close"
                     )
+                    .foregroundStyle(.secondary)
                     .font(.callout)
                 }
                 RowTable(comparison: c)
-                Plot(title: "Waveforms, lined up in time") { AlignedWaveforms(comparison: c) }
+                Plot(title: dictations ? "Waveforms, each from its start" : "Waveforms, lined up in time") {
+                    AlignedWaveforms(comparison: c)
+                }
                 Plot(title: "Long-term spectrum (dBFS)") { SpectrumOverlay(comparison: c) }
             }
         }
@@ -116,10 +147,14 @@ private struct RowTable: View {
     let comparison: Comparison
 
     var body: some View {
+        let dictations = comparison.kind == .dictations
         Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 4) {
             GridRow {
                 ForEach(
-                    ["", "Mic", "Score", "SNR", "Score floor", "Clipped", "Dropouts", "Peak", "Rate · top"], id: \.self
+                    [
+                        "", dictations ? "Dictation" : "Mic", "Score", "SNR", "Score floor", "Clipped", "Dropouts",
+                        "Peak", "Rate · top",
+                    ] + (dictations ? ["Said"] : []), id: \.self
                 ) { Text($0).font(.caption.bold()).foregroundStyle(.secondary) }
             }
             ForEach(Array(comparison.rows.enumerated()), id: \.offset) { i, row in
@@ -128,7 +163,10 @@ private struct RowTable: View {
                         .foregroundStyle(model.playingRow == i ? Color.white : rowColor(i))
                         .padding(.horizontal, 4)
                         .background(model.playingRow == i ? rowColor(i) : .clear, in: RoundedRectangle(cornerRadius: 3))
-                    Text("\(row.stream.name) (\(row.stream.kind.rawValue))")
+                    Text(
+                        dictations
+                            ? "\(row.stream.name) · \(String(format: "%.1f s", row.seconds))"
+                            : "\(row.stream.name) (\(row.stream.kind.rawValue))")
                     if let r = row.reading {
                         Text("\(r.score)").font(.title3.bold()).foregroundStyle(scoreColor(r.score))
                         Text(r.snrDB.map { String(format: "%.0f dB", $0) } ?? "no speech")
@@ -141,6 +179,10 @@ private struct RowTable: View {
                     } else {
                         Text(row.problem ?? "no audio").foregroundStyle(red).textSelection(.enabled)
                             .gridCellColumns(7)
+                    }
+                    if dictations {
+                        Text(row.text ?? "—").lineLimit(1).truncationMode(.tail).foregroundStyle(.secondary)
+                            .frame(maxWidth: 420, alignment: .leading).help(row.text ?? "")
                     }
                 }
             }

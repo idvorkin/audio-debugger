@@ -119,3 +119,60 @@ when I mean to, and never by accident.
   - Given the picker is up
   - When I press Esc
   - Then the picker closes and no mic is opened
+
+## 022 — Hear what Wispr Flow captured
+
+**Summary**: W (or ⇧⌘O, File › Load Recent Wispr Flow) loads the last 9 Wispr Flow dictations that still have their
+audio into the compare viewer, newest first: each row's local time, app, length, score and the numbers behind it, and
+what Wispr Flow heard; waveforms each from its start and overlaid spectra. 1–9 play one raw, from its start; ⇥ goes
+back to the one before; Esc closes. Wispr Flow's database (`~/Library/Application Support/Wispr Flow/flow.sqlite`,
+`History`) is opened read-only and closed at once, whether Wispr Flow is running or not. No audio, transcript, time,
+app, score or length is written to disk: the logs get only how many dictations loaded, the number of the row played,
+and that it was played, paused or jumped in, never the place in it; a bug report leaves out the playing dictation's
+place and length. Wispr Flow not installed, or no dictation with audio, says so in red.
+**Status**: Built in a10f591. Host test: rows stay newest first (not ranked), scored at 16 kHz, with transcript; a bad
+blob says why; the newest 9 with audio are read from a scratch database, and one is read with its `-wal` gone.
+Selftest on the real database, on 2026-11-30's commit before it was cherry-picked here: 9 dictations (1.5–35 s, scores
+60–85) loaded, 2 then 1 played muted from the start, Esc Esc closed; `just ios-build` passed. Selftest again on
+2026-12-25 at fef6d84, before the review fixes: 9 real dictations loaded, 2 then 1 played muted. Hearing the booms: to
+verify by Igor (run).
+**Why**: "Load recent Wispr Flow": to hear what Wispr Flow actually captured, as its dictations have background noise
+and booms (Igor, 2026-11-30).
+
+**Use Case**: As Igor, I want my recent Wispr Flow dictations in the viewer, so that I can hear and see the noise and
+booms Wispr Flow was given, and judge the mic and room it heard.
+
+**Acceptance Criteria**
+
+- Scenario: Load the recent dictations
+  - Given Wispr Flow has dictations with audio
+  - When I press W
+  - Then the viewer shows the newest 9, newest first, each with its time, app, length, score and transcript
+- Scenario: Hear one
+  - Given the dictations are open
+  - When I press 2
+  - Then the second dictation plays raw from its start in the replay panel
+- Scenario: Not ranked
+  - Given an older dictation scores better than a newer one
+  - When the dictations open
+  - Then they stay newest first
+- Scenario: No Wispr Flow
+  - Given Wispr Flow's database is not on this Mac, or none of its dictations has audio
+  - When I press W
+  - Then a red line says why, and the panels stay as they were
+- Scenario: Wispr Flow undisturbed
+  - Given Wispr Flow is running
+  - When I press W
+  - Then its database is only read, and Wispr Flow carries on dictating
+- Scenario: Wispr Flow not running
+  - Given Wispr Flow has quit, leaving no `-wal` file beside its database
+  - When I press W
+  - Then the dictations load just the same, and no file is created there
+- Scenario: Only a count is logged
+  - Given the dictations are open
+  - When I press 2
+  - Then the logs hold the number of dictations and "row 2", with no time, app, score, length or transcript
+- Scenario: A bug report after a dictation ends
+  - Given a dictation has played to its end and is still open
+  - When I press ⌘I and save
+  - Then the report has neither its length nor the place it stopped

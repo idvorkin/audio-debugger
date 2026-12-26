@@ -10,7 +10,7 @@ mic, AirPods on his head (often playing music).
 | [Hearing it back](02-hearing-it-back.md) | The always-on replay, its transport, noise reduction and voice boost. |
 | [When something is wrong](03-reporting.md) | Reporting a bug with the audio that showed it, crashes, and what changed. |
 | [On the phone](04-on-the-phone.md) | The iPhone and iPad app: the same scope by touch, the mic choice, capture in the background. |
-| [Comparing mics](05-comparing-mics.md) | Mac: every mic captured to one set, at once or in turn, and a viewer that ranks them. |
+| [Comparing mics](05-comparing-mics.md) | Mac: every mic captured to one set, at once or in turn, and a viewer that ranks them; Wispr Flow's recent dictations in the same viewer. |
 
 ## Format
 
@@ -38,6 +38,7 @@ Mike Cohn use case plus Gherkin acceptance criteria. Each story: **Summary**, **
 | O | Mac: replay on the next output (system default, then each speaker or headphone) |
 | ⇥ | Capture set: back to the row played before, at the same place (A/B) |
 | ⌘O / ⌘R | Mac: open a capture set / reveal the open set, else the last sample, in Finder |
+| W or ⇧⌘O | Mac: load the last 9 Wispr Flow dictations to hear and compare, newest first (1–9 play one) |
 | ⇧⌘S | Share the open capture set, else the last sample (AirDrop, Messages, Mail, Files…) |
 | H | Open the noise explainer (what floor, speech and separation mean) |
 | ? | Show every key |

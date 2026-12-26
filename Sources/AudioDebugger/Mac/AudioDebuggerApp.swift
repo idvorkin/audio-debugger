@@ -43,6 +43,9 @@ struct DebuggerCommands: Commands {
         CommandGroup(replacing: .newItem) {
             // Story 019.
             Button("Open Capture Set…") { model.chooseComparison() }.keyboardShortcut("o")
+            // Story 022; the bare W is the key monitor's.
+            Button("Load Recent Wispr Flow (W)") { model.loadRecentWispr() }
+                .keyboardShortcut("o", modifiers: [.command, .shift])
             Button("Reveal in Finder") { model.revealSaved() }.keyboardShortcut("r")  // the set, else the sample
                 .disabled(model.shareItems.items.isEmpty)
         }

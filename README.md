@@ -41,6 +41,9 @@ A native macOS app for finding out how a microphone actually sounds: see the sig
   mic as recorded, and ⇥ flips back to the one before at the same place.
 
 ![Capture set viewer: mics ranked by score, aligned waveforms, overlaid spectra](docs/compare.png)
+- **Recent Wispr Flow dictations (W or ⇧⌘O, Mac)**: the last 9 that still have their audio, in the same viewer, newest
+  first instead of ranked, each with what Wispr Flow heard. Its database is only read
+  ([story 022](docs/stories/05-comparing-mics.md#022--hear-what-wispr-flow-captured)).
 
 ## Hearing it back
 

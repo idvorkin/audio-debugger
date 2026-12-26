@@ -109,6 +109,7 @@ enum SelfTest {
             #if os(macOS)
             await captureSets(model)
             await outputs(model)
+            await wisprFlow(model)
             #endif
             Log.selftest.info("selftest done")
             quitApp()
@@ -135,6 +136,35 @@ enum SelfTest {
         Log.selftest.info("O: \(model.output.active?.name ?? "system default", privacy: .public)")
         model.selectOutput(remembered)
         Log.selftest.info("output restored: \(model.output.wanted ?? "system default", privacy: .public)")
+    }
+
+    /// Story 022: W loads Wispr Flow's recent dictations (read-only) into the compare view; 2 then 1 play rows (muted),
+    /// each from its start; Esc Esc closes. Logs how many there are and the rows played, nothing about them.
+    private static func wisprFlow(_ model: AppModel) async {
+        model.comparisonError = nil
+        _ = model.press(.character("w"), shift: false)
+        var waited = 0
+        while model.comparison?.kind != .dictations && model.comparisonError == nil && waited < 40 {
+            try? await Task.sleep(for: .seconds(0.25))
+            waited += 1
+        }
+        guard let c = model.comparison, c.kind == .dictations else {
+            Log.selftest.info("wispr flow: not loaded: \(model.comparisonError ?? "timed out", privacy: .public)")
+            return
+        }
+        Log.selftest.info("wispr flow: \(c.rows.count, privacy: .public) dictations")
+        _ = model.press(.character("2"), shift: false)
+        try? await Task.sleep(for: .seconds(0.5))
+        _ = model.press(.character("1"), shift: false)
+        try? await Task.sleep(for: .seconds(0.3))
+        Log.selftest.info(
+            "wispr play 2 then 1: row \(model.playingRow.map { $0 + 1 } ?? 0) before \(model.previousRow.map { $0 + 1 } ?? 0) from the start \(model.seconds(model.position) < 0.5, privacy: .public)"
+        )
+        _ = model.press(.escape, shift: false)
+        _ = model.press(.escape, shift: false)
+        Log.selftest.info(
+            "wispr Esc Esc: replay open \(model.replayOpen, privacy: .public), set open \(model.comparison != nil, privacy: .public)"
+        )
     }
 
     /// Stories 017/018: M, then ⇧M, through the keys: a 2 s capture set at once, then in turn, of the `--mic` mics
