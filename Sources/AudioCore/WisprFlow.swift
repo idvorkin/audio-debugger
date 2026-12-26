@@ -2,16 +2,16 @@ import Foundation
 
 /// Story 022: Wispr Flow's recent dictations, as a set to compare. Wispr Flow keeps each dictation in
 /// `~/Library/Application Support/Wispr Flow/flow.sqlite`, table `History`, its audio a whole WAV file (16-bit PCM,
-/// 16 kHz, mono) in a blob. The Mac app reads the rows (read-only, `WisprHistory`); this turns them into a
-/// `Comparison`, newest first, each row with its transcript. Nothing is written to disk.
+/// 16 kHz, mono) in a blob. `WisprHistory` reads the rows (read-only); this turns them into a `Comparison`,
+/// newest first, each row with its transcript. No audio, transcript, time or app is written to disk.
 public enum WisprFlow {
     /// One dictation per digit key.
     public static let limit = 9
 
     /// The newest dictations that still have their audio (Wispr Flow drops it from older ones), in column order:
-    /// timestamp, duration, app, editedText, formattedText, asrText, audio.
+    /// timestamp, app, editedText, formattedText, asrText, audio.
     public static let query = """
-        select timestamp, duration, app, editedText, formattedText, asrText, audio from History
+        select timestamp, app, editedText, formattedText, asrText, audio from History
         where audio is not null and length(audio) > 0 order by timestamp desc limit \(limit)
         """
 
@@ -19,8 +19,6 @@ public enum WisprFlow {
     public struct Dictation: Sendable {
         /// As stored: "2026-11-30 16:28:53.226 +00:00".
         public var timestamp: String
-        /// Wispr Flow's own length, in seconds.
-        public var duration: Double?
         /// The app dictated into: its name, or its bundle id; empty when Wispr Flow didn't record one.
         public var app: String
         public var editedText: String?
@@ -29,11 +27,10 @@ public enum WisprFlow {
         public var audio: Data
 
         public init(
-            timestamp: String, duration: Double? = nil, app: String = "", editedText: String? = nil,
+            timestamp: String, app: String = "", editedText: String? = nil,
             formattedText: String? = nil, asrText: String? = nil, audio: Data
         ) {
             self.timestamp = timestamp
-            self.duration = duration
             self.app = app
             self.editedText = editedText
             self.formattedText = formattedText
@@ -62,7 +59,7 @@ public enum WisprFlow {
         return nil
     }
 
-    /// A row's name: local time and app, "Nov 30 08:28:53 · iTerm2". Never the transcript, as names are logged.
+    /// A row's name: local time and app, "Nov 30 08:28:53 · iTerm2". Never the transcript. Shown, never logged.
     public static func name(_ d: Dictation, timeZone: TimeZone = .current) -> String {
         let when =
             date(d.timestamp).map { t -> String in

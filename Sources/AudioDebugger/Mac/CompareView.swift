@@ -23,7 +23,8 @@ extension AppModel {
     }
 
     /// Shows `c` in place of the panels: a capture set from `folder`, or Wispr Flow's dictations (story 022, no
-    /// folder, so ⌘R and ⇧⌘S fall back to the last sample). Logs each row's name, length and score, never a transcript.
+    /// folder, so ⌘R and ⇧⌘S fall back to the last sample). A capture set logs each row's
+    /// name, length and score; dictations log only how many there are.
     func showComparison(_ c: Comparison, name: String, folder: URL?) {
         closeReplay()
         comparisonError = nil
@@ -32,6 +33,11 @@ extension AppModel {
         comparisonFolder = folder
         playingRow = nil
         previousRow = nil
+        guard c.kind == .captureSet else {
+            SessionLog.shared.event("comparison_open", ["set": name, "count": c.rows.count])
+            Log.app.info("comparison \(name, privacy: .public): \(c.rows.count, privacy: .public) rows")
+            return
+        }
         let rows = c.rows.map { r in
             "\(r.stream.name) \(r.reading.map { "\($0.score)" } ?? "—") \(String(format: "%.1f", r.seconds))s"
         }
@@ -71,6 +77,11 @@ extension AppModel {
         }
         playRaw(row.samples, rate: row.rate, at: start >= row.seconds ? 0 : start)
         playingRow = n
+        guard c.kind == .captureSet else {
+            SessionLog.shared.event("comparison_play", ["row": n + 1])
+            Log.replay.info("comparison: row \(n + 1, privacy: .public)")
+            return
+        }
         SessionLog.shared.event("comparison_play", ["row": n + 1, "mic": row.stream.name, "at": start])
         Log.replay.info(
             "comparison: row \(n + 1) \(row.stream.name, privacy: .public) from \(start, format: .fixed(precision: 2), privacy: .public)s"
@@ -88,6 +99,8 @@ private let rowColors: [Color] = [
     Color(red: 0.36, green: 0.62, blue: 0.95), Color(red: 0.95, green: 0.55, blue: 0.25),
     Color(red: 0.45, green: 0.8, blue: 0.45), Color(red: 0.85, green: 0.45, blue: 0.85),
     Color(red: 0.9, green: 0.8, blue: 0.3), Color(red: 0.4, green: 0.85, blue: 0.85),
+    Color(red: 0.9, green: 0.25, blue: 0.3), Color(red: 0.55, green: 0.35, blue: 0.95),
+    Color(red: 0.62, green: 0.45, blue: 0.32),
 ]
 
 func rowColor(_ i: Int) -> Color { rowColors[i % rowColors.count] }

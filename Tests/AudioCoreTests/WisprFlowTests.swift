@@ -3,6 +3,10 @@ import Testing
 
 @testable import AudioCore
 
+#if canImport(SQLite3)
+import SQLite3
+#endif
+
 // Story 022: Wispr Flow's recent dictations open as a set to compare, newest first, each with its transcript.
 
 private func sine(_ amp: Float, _ n: Int, _ rate: Float) -> [Float] {
@@ -71,11 +75,11 @@ private func talk(_ loud: Float, quiet: Float, seconds: Int) -> [Float] {
     let utc = try #require(TimeZone(identifier: "UTC"))
     let dictations = [
         WisprFlow.Dictation(
-            timestamp: "2026-11-30 16:30:00.000 +00:00", duration: 4, app: "iTerm2", formattedText: "noisy one",
+            timestamp: "2026-11-30 16:30:00.000 +00:00", app: "iTerm2", formattedText: "noisy one",
             audio: pcm16(talk(0.3, quiet: 0.1, seconds: 4))),
         WisprFlow.Dictation(timestamp: "2026-11-30 16:29:00.000 +00:00", audio: Data("not audio".utf8)),
         WisprFlow.Dictation(
-            timestamp: "2026-11-30 16:28:00.000 +00:00", duration: 2, app: "Notes", asrText: "clean one",
+            timestamp: "2026-11-30 16:28:00.000 +00:00", app: "Notes", asrText: "clean one",
             audio: pcm16(talk(0.3, quiet: 0.0005, seconds: 2))),
     ]
     let c = WisprFlow.comparison(dictations, timeZone: utc)
@@ -97,10 +101,71 @@ private func talk(_ loud: Float, quiet: Float, seconds: Int) -> [Float] {
     #expect(c.set.created == WisprFlow.date("2026-11-30 16:30:00.000 +00:00"))
 }
 
-@Test func wisprQueryAsksOnlyForRowsWithAudioNewestFirst() {
-    #expect(WisprFlow.query.contains("audio is not null and length(audio) > 0"))
-    #expect(WisprFlow.query.contains("order by timestamp desc limit 9"))
+#if canImport(SQLite3)
+/// A WAL-mode `History` table in a folder of its own (with a space in its name, as Wispr Flow's has).
+private final class HistoryFile {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("Wispr Flow \(UUID().uuidString)")
+    var url: URL { folder.appendingPathComponent("flow.sqlite") }
+    private var db: OpaquePointer?
+
+    init() throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try #require(sqlite3_open(url.path, &db) == SQLITE_OK)
+        try run("pragma journal_mode = wal")
+        try run(
+            "create table History (id integer, audio blob, asrText text, formattedText text, editedText text, app text, timestamp text)"
+        )
+    }
+
+    deinit {
+        sqlite3_close(db)
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    func run(_ sql: String) throws { try #require(sqlite3_exec(db, sql, nil, nil, nil) == SQLITE_OK) }
+
+    func add(minute: Int, audio: String) throws {
+        try run(
+            "insert into History (timestamp, app, editedText, formattedText, asrText, audio) values ('\(stamp(minute))', 'app\(minute)', 'edited\(minute)', 'formatted\(minute)', 'asr\(minute)', \(audio))"
+        )
+    }
+
+    /// As after Wispr Flow quits: everything in the database file, no `-wal` or `-shm` beside it.
+    func quit() throws {
+        try run("pragma wal_checkpoint(truncate)")
+        sqlite3_close(db)
+        db = nil
+        for suffix in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: url.path + suffix) }
+    }
 }
+
+private func stamp(_ minute: Int) -> String { String(format: "2026-11-30 16:%02d:00.000 +00:00", minute) }
+
+@Test func wisprHistoryReadsTheNewestNineWithAudio() throws {
+    let file = try HistoryFile()
+    for minute in [3, 11, 1, 7, 9, 2, 10, 5, 8, 4, 6] {
+        try file.add(minute: minute, audio: String(format: "x'%02x00ff'", minute))
+    }
+    try file.add(minute: 12, audio: "null")
+    try file.add(minute: 13, audio: "x''")
+    let rows = try WisprHistory.recent(in: file.url)
+    #expect(rows.map(\.timestamp) == [11, 10, 9, 8, 7, 6, 5, 4, 3].map(stamp))
+    let newest = try #require(rows.first)
+    #expect(newest.app == "app11")
+    #expect(newest.editedText == "edited11")
+    #expect(newest.formattedText == "formatted11")
+    #expect(newest.asrText == "asr11")
+    #expect(newest.audio == Data([11, 0, 255]))
+}
+
+@Test func wisprHistoryReadsAfterWisprFlowQuits() throws {
+    let file = try HistoryFile()
+    try file.add(minute: 1, audio: "x'01'")
+    try file.quit()
+    #expect(try WisprHistory.recent(in: file.url).map(\.timestamp) == [stamp(1)])
+    #expect(try FileManager.default.contentsOfDirectory(atPath: file.folder.path) == ["flow.sqlite"])
+}
+#endif
 
 @Test func captureSetsStillRankBestFirst() {
     // The kind keeps the capture set's ranking: a comparison made without one still ranks.

@@ -139,7 +139,7 @@ enum SelfTest {
     }
 
     /// Story 022: W loads Wispr Flow's recent dictations (read-only) into the compare view; 2 then 1 play rows (muted),
-    /// each from its start; Esc Esc closes. Logs each row's time, app, length and score, never what was said.
+    /// each from its start; Esc Esc closes. Logs how many there are and the rows played, nothing about them.
     private static func wisprFlow(_ model: AppModel) async {
         model.comparisonError = nil
         _ = model.press(.character("w"), shift: false)
@@ -152,19 +152,13 @@ enum SelfTest {
             Log.selftest.info("wispr flow: not loaded: \(model.comparisonError ?? "timed out", privacy: .public)")
             return
         }
-        let rows = c.rows.map { r in
-            "\(r.stream.name) \(String(format: "%.2f", r.seconds))s \(Int(r.rate)) Hz score \(r.reading.map { "\($0.score)" } ?? r.problem ?? "—")"
-        }
-        let said = c.rows.filter { $0.text != nil }.count
-        Log.selftest.info(
-            "wispr flow: \(c.rows.count) dictations, \(said) with text: \(rows.joined(separator: "; "), privacy: .public)"
-        )
+        Log.selftest.info("wispr flow: \(c.rows.count, privacy: .public) dictations")
         _ = model.press(.character("2"), shift: false)
         try? await Task.sleep(for: .seconds(0.5))
         _ = model.press(.character("1"), shift: false)
         try? await Task.sleep(for: .seconds(0.3))
         Log.selftest.info(
-            "wispr play 2 then 1: row \(model.playingRow.map { $0 + 1 } ?? 0) before \(model.previousRow.map { $0 + 1 } ?? 0) length \(model.seconds(model.replayLength), format: .fixed(precision: 2), privacy: .public)s position \(model.seconds(model.position), format: .fixed(precision: 2), privacy: .public)s"
+            "wispr play 2 then 1: row \(model.playingRow.map { $0 + 1 } ?? 0) before \(model.previousRow.map { $0 + 1 } ?? 0) position \(model.seconds(model.position), format: .fixed(precision: 2), privacy: .public)s"
         )
         _ = model.press(.escape, shift: false)
         _ = model.press(.escape, shift: false)
