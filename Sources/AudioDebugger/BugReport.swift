@@ -102,9 +102,10 @@ extension AppModel {
         ]
         if let micError { c["mic_error"] = .string(micError) }
         if let silenceError { c["mic_silence"] = .string(silenceError) }  // story 024
-        if replayOpen, !playingDictation {
+        if replayOpen {
             c["replay_time"] = .double(seconds(position))
             c["replay_duration"] = .double(seconds(replayLength))
+            if let name = comparison?.dictation(playingRow) { c["dictation"] = .string(name) }  // story 022
         }
         return c
     }

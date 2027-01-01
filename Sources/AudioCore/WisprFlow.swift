@@ -3,7 +3,7 @@ import Foundation
 /// Story 022: Wispr Flow's recent dictations, as a set to compare. Wispr Flow keeps each dictation in
 /// `~/Library/Application Support/Wispr Flow/flow.sqlite`, table `History`, its audio a whole WAV file (16-bit PCM,
 /// 16 kHz, mono) in a blob. `WisprHistory` reads the rows (read-only); this turns them into a `Comparison`,
-/// newest first, each row with its transcript. No audio, transcript, time or app is written to disk.
+/// newest first, each row with its transcript. No audio or transcript is written to disk.
 public enum WisprFlow {
     /// One dictation per digit key.
     public static let limit = 9
@@ -59,7 +59,8 @@ public enum WisprFlow {
         return nil
     }
 
-    /// A row's name: local time and app, "Nov 30 08:28:53 · iTerm2". Never the transcript. Shown, never logged.
+    /// A row's name: local time and app, "Nov 30 08:28:53 · iTerm2". Never the transcript. The log and bug
+    /// reports use it too.
     public static func name(_ d: Dictation, timeZone: TimeZone = .current) -> String {
         let when =
             date(d.timestamp).map { t -> String in

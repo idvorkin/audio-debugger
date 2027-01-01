@@ -28,9 +28,10 @@ review:
     - path: "Sources/AudioDebugger/**"
       instructions: |
         App layer stays thin; maths belongs in AudioCore. No `@State` or other Xcode-only SwiftUI macros in shared
-        files (the Mac app builds with the Command Line Tools); iOS/ files may use them. Audio never leaves the
-        device: flag any added network or upload path (BugKit's report delivery is the one exception). Every action
-        needs a key; the mouse is never required. The render callback (Player) must not block or allocate.
+        files (the Mac app builds with the Command Line Tools); iOS/ files may use them. Audio goes only to
+        Igor's own devices: flag any added path to an outside service (BugKit's report delivery is the one
+        exception). Every action needs a key; the mouse is never required. The render callback (Player) must not
+        block or allocate.
     - path: "iOS/**"
       instructions: |
         The iPhone and iPad app's own files (the audio session, the input tap, PhoneView, BugKit's reporter); they

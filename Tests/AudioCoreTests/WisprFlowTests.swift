@@ -101,6 +101,24 @@ private func talk(_ loud: Float, quiet: Float, seconds: Int) -> [Float] {
     #expect(c.set.created == WisprFlow.date("2026-11-30 16:30:00.000 +00:00"))
 }
 
+/// Story 022, "The log says which dictation": each row by name, score and length, and the one playing by name.
+@Test func wisprDictationsAreNamedInTheLog() throws {
+    let utc = try #require(TimeZone(identifier: "UTC"))
+    let c = WisprFlow.comparison(
+        [
+            WisprFlow.Dictation(
+                timestamp: "2026-11-30 16:30:00.000 +00:00", app: "iTerm2", formattedText: "what was said",
+                audio: pcm16(talk(0.3, quiet: 0.1, seconds: 4))),
+            WisprFlow.Dictation(timestamp: "2026-11-30 16:29:00.000 +00:00", app: "Notes", audio: Data()),
+        ], timeZone: utc)
+    let score = try #require(c.rows[0].reading?.score)
+    #expect(c.logRows == ["Nov 30 16:30:00 · iTerm2 \(score) 4.0s", "Nov 30 16:29:00 · Notes — 0.0s"])
+    #expect(c.dictation(0) == "Nov 30 16:30:00 · iTerm2")
+    #expect(c.dictation(nil) == nil)
+    let mics = Comparison(set: c.set, rows: c.rows)
+    #expect(mics.dictation(0) == nil)  // a capture set's row is a mic
+}
+
 #if canImport(SQLite3)
 /// A WAL-mode `History` table in a folder of its own (with a space in its name, as Wispr Flow's has).
 private final class HistoryFile {

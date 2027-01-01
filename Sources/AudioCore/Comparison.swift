@@ -19,7 +19,7 @@ public struct Comparison: Sendable {
         public let spectrum: [SpectrumPoint]
         /// Why the stream has no audio: the manifest's error, or the WAV failing to load.
         public let problem: String?
-        /// A dictation's transcript (story 022). Shown, never logged.
+        /// A dictation's transcript (story 022). Shown, not logged: its name finds it in Wispr Flow.
         public let text: String?
         /// 600 min/max buckets of the samples, and their peak: worked out once, for drawing.
         public let envelope: [(min: Float, max: Float)]
@@ -79,6 +79,19 @@ public struct Comparison: Sendable {
             uniqueKeysWithValues: rows.compactMap { r in r.reading.map { (r.stream.index, $0.score) } })
         let order = CaptureSet.ranked(rows.map(\.stream), scores: scores).map(\.index)
         self.rows = order.compactMap { index in rows.first { $0.stream.index == index } }
+    }
+
+    /// Each row for the log: its name, score and length.
+    public var logRows: [String] {
+        rows.map { r in
+            "\(r.stream.name) \(r.reading.map { "\($0.score)" } ?? "—") \(String(format: "%.1f", r.seconds))s"
+        }
+    }
+
+    /// The name of the dictation in row `n` (0-based), for the log and a bug report (story 022); nil in a capture set.
+    public func dictation(_ n: Int?) -> String? {
+        guard kind == .dictations, let n, rows.indices.contains(n) else { return nil }
+        return rows[n].stream.name
     }
 
     /// Reads `manifest.json` and every stream's WAV in `folder`.

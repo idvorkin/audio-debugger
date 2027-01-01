@@ -139,7 +139,7 @@ enum SelfTest {
     }
 
     /// Story 022: W loads Wispr Flow's recent dictations (read-only) into the compare view; 2 then 1 play rows (muted),
-    /// each from its start; Esc Esc closes. Logs how many there are and the rows played, nothing about them.
+    /// each from its start; Esc Esc closes. Logs how many there are and the rows played.
     private static func wisprFlow(_ model: AppModel) async {
         model.comparisonError = nil
         _ = model.press(.character("w"), shift: false)
@@ -159,6 +159,10 @@ enum SelfTest {
         try? await Task.sleep(for: .seconds(0.3))
         Log.selftest.info(
             "wispr play 2 then 1: row \(model.playingRow.map { $0 + 1 } ?? 0) before \(model.previousRow.map { $0 + 1 } ?? 0) from the start \(model.seconds(model.position) < 0.5, privacy: .public)"
+        )
+        let report = model.bugContext()
+        Log.selftest.info(
+            "wispr bug report: dictation \(report["dictation"] == .string(c.rows[0].stream.name) ? "named" : "missing", privacy: .public), place \(report["replay_time"] != nil, privacy: .public), length \(report["replay_duration"] != nil, privacy: .public)"
         )
         _ = model.press(.escape, shift: false)
         _ = model.press(.escape, shift: false)

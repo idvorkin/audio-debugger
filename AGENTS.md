@@ -104,9 +104,12 @@ bug-kit listener reads that root as a local Mac app (`mac_dir` in `~/.config/bug
   silent (digital zeros) and dropped off the bus by itself. Compare against `just selftest 6 MacBook`.
 - **Keyboard first.** Every action has a key (see `Keys` and the stories); the mouse is never required.
 - **Edit files with the Read, Edit and Write tools**, not sed or Python in the shell. Never `git add -A`.
-- **Audio stays on this Mac.** Nothing is uploaded; audio is written to disk only when asked: a bug report's WAV
-  and a saved sample (S), and a capture set (M / ⇧M, `captures/`). It leaves the device only when Igor shares it
-  himself (⇧⌘S or the share sheet: the system's AirDrop, Messages, Mail…); the app never sends anything on its own.
+- **Audio stays on Igor's own devices**, which are all trusted with it; it goes in no repository, pull request or
+  outside service. Audio is written to disk only when asked: a bug report's WAV and a saved sample (S), and a capture
+  set (M / ⇧M, `captures/`). The app never deletes saved sound, by age or by size. Only Igor sends it to anyone else
+  (⇧⌘S or the share sheet: the system's AirDrop, Messages, Mail…).
+- **Logs and bug reports name what was open**, a Wispr Flow dictation's time and app included, so a fault can be
+  traced. This repo is public: keep such names out of GitHub issues, pull requests and commits.
 - **`NoiseMetrics.swift` stays free of Accelerate**, so its maths (and `decibels`) builds and tests on Linux too.
 - **`docs/noise.html` quotes the separation bands** (`Separation` in NoiseMetrics): change them together.
 - **One no-mistakes run per train** (`~/tmp/agent/locks/PIPELINE-RULES.md`), always through

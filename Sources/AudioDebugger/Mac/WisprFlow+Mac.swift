@@ -3,8 +3,7 @@ import AudioCore
 import Foundation
 
 /// Story 022: W (or ⇧⌘O) loads Wispr Flow's most recent dictations into the compare view (AudioCore's `WisprFlow`),
-/// to hear and see what Wispr Flow actually captured. Wispr Flow's database is only read, and
-/// all the log gets is how many dictations there were and which row is played.
+/// to hear and see what Wispr Flow actually captured. Wispr Flow's database is only read.
 extension AppModel {
     static let wisprName = "Wispr Flow"
 
