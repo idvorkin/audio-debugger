@@ -134,8 +134,9 @@ Wispr Flow not installed, or no dictation with audio, says so in red.
 blob says why; the newest 9 with audio are read from a scratch database, and one is read with its `-wal` gone.
 Selftest on the real database, on 2026-11-30's commit before it was cherry-picked here: 9 dictations (1.5–35 s, scores
 60–85) loaded, 2 then 1 played muted from the start, Esc Esc closed; `just ios-build` passed. Selftest again on
-2026-12-25 at fef6d84, before the review fixes: 9 real dictations loaded, 2 then 1 played muted. Hearing the booms: to
-verify by Igor (run).
+2026-12-25 at fef6d84, before the review fixes: 9 real dictations loaded, 2 then 1 played muted. Names in the log
+and the bug report: 4edfe16, host test, and selftest on the real database on 2026-12-31 (every row and the one playing
+named, the report with name, place and length); `just ios-build` passed. Hearing the booms: to verify by Igor (run).
 **Why**: "Load recent Wispr Flow": to hear what Wispr Flow actually captured, as its dictations have background noise
 and booms (Igor, 2026-11-30).
 
