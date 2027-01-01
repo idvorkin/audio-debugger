@@ -126,10 +126,10 @@ when I mean to, and never by accident.
 audio into the compare viewer, newest first: each row's local time, app, length, score and the numbers behind it, and
 what Wispr Flow heard; waveforms each from its start and overlaid spectra. 1–9 play one raw, from its start; ⇥ goes
 back to the one before; Esc closes. Wispr Flow's database (`~/Library/Application Support/Wispr Flow/flow.sqlite`,
-`History`) is opened read-only and closed at once, whether Wispr Flow is running or not. No audio, transcript, time,
-app, score or length is written to disk: the logs get only how many dictations loaded, the number of the row played,
-and that it was played, paused or jumped in, never the place in it; a bug report leaves out the playing dictation's
-place and length. Wispr Flow not installed, or no dictation with audio, says so in red.
+`History`) is opened read-only and closed at once, whether Wispr Flow is running or not. No audio or transcript
+is written to disk. The logs name each dictation (its time and app) with its score and length, and say which one
+played, and where it was paused or jumped in; a bug report names the one that is open, with its place and length.
+Wispr Flow not installed, or no dictation with audio, says so in red.
 **Status**: Built in a10f591. Host test: rows stay newest first (not ranked), scored at 16 kHz, with transcript; a bad
 blob says why; the newest 9 with audio are read from a scratch database, and one is read with its `-wal` gone.
 Selftest on the real database, on 2026-11-30's commit before it was cherry-picked here: 9 dictations (1.5–35 s, scores
@@ -168,11 +168,12 @@ booms Wispr Flow was given, and judge the mic and room it heard.
   - Given Wispr Flow has quit, leaving no `-wal` file beside its database
   - When I press W
   - Then the dictations load just the same, and no file is created there
-- Scenario: Only a count is logged
+- Scenario: The log says which dictation
   - Given the dictations are open
   - When I press 2
-  - Then the logs hold the number of dictations and "row 2", with no time, app, score, length or transcript
+  - Then the logs hold every row's time, app, score and length, and "row 2" with the second one's time and app, with no
+    transcript
 - Scenario: A bug report after a dictation ends
   - Given a dictation has played to its end and is still open
   - When I press ⌘I and save
-  - Then the report has neither its length nor the place it stopped
+  - Then the report has its time and app, its length and the place it stopped

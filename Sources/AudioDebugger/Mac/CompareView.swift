@@ -23,8 +23,7 @@ extension AppModel {
     }
 
     /// Shows `c` in place of the panels: a capture set from `folder`, or Wispr Flow's dictations (story 022, no
-    /// folder, so ⌘R and ⇧⌘S fall back to the last sample). A capture set logs each row's
-    /// name, length and score; dictations log only how many there are.
+    /// folder, so ⌘R and ⇧⌘S fall back to the last sample). Logs each row (`logRows`).
     func showComparison(_ c: Comparison, name: String, folder: URL?) {
         closeReplay()
         comparisonError = nil
@@ -33,14 +32,7 @@ extension AppModel {
         comparisonFolder = folder
         playingRow = nil
         previousRow = nil
-        guard c.kind == .captureSet else {
-            SessionLog.shared.event("comparison_open", ["set": name, "count": c.rows.count])
-            Log.app.info("comparison \(name, privacy: .public): \(c.rows.count, privacy: .public) rows")
-            return
-        }
-        let rows = c.rows.map { r in
-            "\(r.stream.name) \(r.reading.map { "\($0.score)" } ?? "—") \(String(format: "%.1f", r.seconds))s"
-        }
+        let rows = c.logRows
         SessionLog.shared.event("comparison_open", ["set": name, "rows": rows, "mode": c.set.mode.rawValue])
         Log.app.info("comparison \(name, privacy: .public): \(rows.joined(separator: ", "), privacy: .public)")
     }
@@ -77,12 +69,9 @@ extension AppModel {
         }
         playRaw(row.samples, rate: row.rate, at: start >= row.seconds ? 0 : start)
         playingRow = n
-        guard c.kind == .captureSet else {
-            SessionLog.shared.event("comparison_play", ["row": n + 1])
-            Log.replay.info("comparison: row \(n + 1, privacy: .public)")
-            return
-        }
-        SessionLog.shared.event("comparison_play", ["row": n + 1, "mic": row.stream.name, "at": start])
+        SessionLog.shared.event(
+            "comparison_play",
+            ["row": n + 1, c.kind == .dictations ? "dictation" : "mic": row.stream.name, "at": start])
         Log.replay.info(
             "comparison: row \(n + 1) \(row.stream.name, privacy: .public) from \(start, format: .fixed(precision: 2), privacy: .public)s"
         )
