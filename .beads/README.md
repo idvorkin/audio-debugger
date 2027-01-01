@@ -26,7 +26,7 @@ bd show <issue-id>
 bd update <issue-id> --claim
 bd update <issue-id> --status done
 
-# Beads stay on this Mac: no bd dolt push or pull (AGENTS.md)
+# Beads never go to GitHub: bd dolt push does nothing here (AGENTS.md)
 ```
 
 ### Working with Issues
