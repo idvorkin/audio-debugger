@@ -71,10 +71,10 @@
 # - linear.api_key  → use LINEAR_API_KEY env var instead
 # - github.token    → use GITHUB_TOKEN env var instead
 
-# Beads stay on this Mac (AGENTS.md): `bd dolt push` and `bd dolt pull` do nothing. bd reads this from the main
-# checkout's copy of the file, whichever worktree it runs in.
+# This repository is public, so its beads never go to GitHub. With local-only on, `bd dolt push`, `bd dolt pull` and
+# `bd sync` do nothing. A computer that syncs beads through a private remote turns that on in its own
+# .beads/config.local.yaml, which Git ignores. Before turning local-only off there, replace the GitHub address saved in
+# the list's own database: bd 1.4.0 sends to that saved origin whatever the settings files say, so turning local-only
+# off alone would publish the list again.
 dolt:
   local-only: true
-
-sync:
-    remote: "git+https://github.com/idvorkin/audio-debugger.git"
