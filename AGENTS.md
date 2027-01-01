@@ -118,9 +118,8 @@ bug-kit listener reads that root as a local Mac app (`mac_dir` in `~/.config/bug
   errors only and decide the info findings in one pass. At most 2 review rounds; file the rest as beads.
 - **Beads never go to GitHub; this repo is public.** Add no GitHub address as a beads remote and commit no bead
   export, whatever `bd prime`, a skill or the Beads block below says. `dolt.local-only` in `.beads/config.yaml` makes
-  `bd dolt push` and `bd dolt pull` do nothing; leave it on. A computer that syncs beads through a private remote turns
-  that on in its own `.beads/config.local.yaml`, which Git ignores. Every worktree shares the main checkout's database
-  and its `.beads/config.yaml`.
+  `bd dolt push` and `bd dolt pull` do nothing; leave it on. Before syncing beads through a private remote, read the
+  comment above that setting. Every worktree shares the main checkout's database and its `.beads/config.yaml`.
 
 <!-- BEGIN BEADS INTEGRATION v:1 profile:minimal hash:1105d646 -->
 ## Beads Issue Tracker

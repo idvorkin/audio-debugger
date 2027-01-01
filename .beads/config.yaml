@@ -73,6 +73,8 @@
 
 # This repository is public, so its beads never go to GitHub. With local-only on, `bd dolt push`, `bd dolt pull` and
 # `bd sync` do nothing. A computer that syncs beads through a private remote turns that on in its own
-# .beads/config.local.yaml, which Git ignores.
+# .beads/config.local.yaml, which Git ignores. Before turning local-only off there, replace the GitHub address saved in
+# the list's own database: bd 1.4.0 sends to that saved origin whatever the settings files say, so turning local-only
+# off alone would publish the list again.
 dolt:
   local-only: true
