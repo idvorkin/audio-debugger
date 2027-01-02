@@ -25,6 +25,10 @@ the same sound later.
   - Given a 10 s take is recording
   - When I press Return or click Stop and save at 6 s
   - Then the set is saved with 6 s from each mic (in turn: this mic's take ends and the next mic opens)
+- Scenario: Return held down in the picker
+  - Given the picker is up
+  - When I hold Return until the take is recording
+  - Then the take carries on until I press Return again
 - Scenario: Keep going
   - Given a 10 s take is recording
   - When I press K or click Keep going
@@ -158,7 +162,7 @@ zooms into it and it plays, stopping at its end. Space or A plays it again, and 
 compare one word on each mic. Drag again to go closer. Z, Esc or the Zoom out button shows the whole recording again. A
 press that doesn't move is a click: in the lane being heard, or the replay, it moves the playhead. A drag over another
 mic's lane plays that mic. On the phone a drag on the replay still scrubs.
-**Status**: Built 2027-01-02 (host tests: selection, per-stream samples, the transport's bounds; synthetic drags on a real
+**Status**: Built 2027-01-02 (host tests: selection, per-stream samples, the transport's bounds, switching mic at a stretch's end; synthetic drags on a real
 three-mic set in an off-screen window; selftest: a zoom stops at its end, Esc zooms out). By ear: to verify by Igor (run).
 **Why**: "I should be able to select an area by pressing and holding … and then that should zoom in" (Igor, 2027-01-02).
 

@@ -53,7 +53,9 @@ extension AppModel {
     }
 
     static let captureExtrasKey = "captureExtraMics"
-    static func captureSecondsKey(_ mode: CaptureSet.Mode) -> String { "captureSeconds.\(mode.rawValue)" }
+    static func captureSecondsKey(_ mode: CaptureSet.Mode) -> String {
+        mode == .together ? "captureTogetherSeconds" : "captureSeconds.\(mode.rawValue)"
+    }
 
     private func startCapture(_ mode: CaptureSet.Mode, _ chosen: [Mic], seconds secs: Double) {
         guard captureRun == nil else { return }

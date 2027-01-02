@@ -140,6 +140,13 @@ public struct Comparison: Sendable {
         min(max(0, seconds + from.offset - to.offset), to.seconds)
     }
 
+    /// The sample to start `to` at when switching from `from`, which `transport` is playing: the same moment, or nil
+    /// (the start of what is being played) when `from` has reached its end.
+    public static func start(switching transport: Transport, from: Row, to: Row) -> Int? {
+        guard !transport.atEnd else { return nil }
+        return Int((position(Double(transport.position) / from.rate, from: from, to: to) * to.rate).rounded())
+    }
+
     /// The row whose spectrum line is nearest a click at (`hz`, `db`), within `reach` dB; nil when none is that near.
     public func row(nearHz hz: Float, db: Float, reach: Float = 10) -> Int? {
         let gaps = rows.enumerated().compactMap { i, row -> (row: Int, gap: Float)? in

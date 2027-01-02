@@ -59,17 +59,16 @@ extension AppModel {
     }
 
     /// Digits, and a click on a mic's row or line: play row `n` (0-based) from the place on the set's timeline being
-    /// heard now. Dictations are separate recordings, so each plays from its start. `window`: zoom there and play that
+    /// heard now, or from the start once that has ended. Dictations are separate recordings, so each plays from its start. `window`: zoom there and play that
     /// stretch from its start instead (a drag across the waveforms).
     func playRow(_ n: Int, zoom window: TimeWindow? = nil) {
         guard let c = comparison, c.rows.indices.contains(n), !c.rows[n].samples.isEmpty else { return }
         let row = c.rows[n]
         if let window, window.samples(offset: row.offset, rate: row.rate, count: row.samples.count) == nil { return }
-        var start: Double?
+        var start: Int?
         if let current = playingRow, replayOpen, c.rows.indices.contains(current) {
             if c.kind == .captureSet {
-                start = Comparison.position(
-                    seconds(player.transport.position), from: c.rows[current], to: row)
+                start = Comparison.start(switching: player.transport, from: c.rows[current], to: row)
             }
             if current != n { previousRow = current }
         }

@@ -33,7 +33,7 @@ it a scripted run refuses to start, so a selftest can never open AirPods or wake
 
 **All at once.** One `Capture` per mic (each owns a ring buffer). Open them all, in parallel on their own queues. The
 take starts only once every mic has opened or failed, so every row covers the same span: a Bluetooth mic can take
-seconds. Then record `seconds` (default 10, at most 60; Return ends it early, K keeps it going to 120 s, which each ring holds), take the newest `seconds` from each
+seconds. Then record `seconds` (default 30, at most 60; Return ends it early, K keeps it going to 120 s, which each ring holds), take the newest `seconds` from each
 ring, close them all. The live mic carries on throughout.
 
 **In turn.** The same phrase on screen for each mic: open it, wait for it to open (or fail, recorded and skipped),

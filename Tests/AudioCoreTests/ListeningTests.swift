@@ -96,3 +96,35 @@ private func reading(speech: Double?, peak: Double) -> MicScore.Reading {
     #expect(lane.window == TimeWindow(start: 0.5, end: 1.5))
     #expect(c.rows[0].lane(in: TimeWindow(start: 9, end: 10)) == nil)
 }
+
+private func silentRow(_ index: Int, rate: Double, offset: Double) -> Comparison.Row {
+    Comparison.Row(
+        stream: .init(index: index, name: "\(index)", uid: "\(index)", kind: .usb, rate: rate, offset: offset),
+        samples: [Float](repeating: 0, count: Int(rate) * 4), rate: rate, reading: nil, spectrum: [], problem: nil)
+}
+
+@Test func switchingMicAtTheEndOfAStretchPlaysItFromItsStart() throws {
+    let a = silentRow(1, rate: 48000, offset: 0), b = silentRow(2, rate: 44100, offset: 0.25)
+    for i in 0..<200 {
+        let w = TimeWindow(start: 1, end: 2 + Double(i) * 0.00137)
+        for (from, to) in [(a, b), (b, a), (a, a)] {
+            let heard = try #require(w.samples(offset: from.offset, rate: from.rate, count: from.samples.count))
+            let next = try #require(w.samples(offset: to.offset, rate: to.rate, count: to.samples.count))
+            var t = Transport(length: from.samples.count, bounds: heard, start: heard.lowerBound)
+            t.play()
+            _ = t.advance(frames: from.samples.count)
+            let start = Comparison.start(switching: t, from: from, to: to) ?? next.lowerBound
+            #expect(Transport(length: to.samples.count, bounds: next, start: start).position == next.lowerBound)
+        }
+    }
+}
+
+@Test func switchingMicMidwayKeepsTheMoment() {
+    let a = silentRow(1, rate: 48000, offset: 0), b = silentRow(2, rate: 44100, offset: 0.25)
+    // 1.25 s into A is 1 s into B, which started 0.25 s later.
+    #expect(Comparison.start(switching: Transport(length: 192_000, start: 60000), from: a, to: b) == 44100)
+    #expect(Comparison.start(switching: Transport(length: 176_400, start: 44100), from: b, to: a) == 60000)
+    for n in stride(from: 0, to: 176_400, by: 97) {
+        #expect(Comparison.start(switching: Transport(length: 176_400, start: n), from: b, to: b) == n)
+    }
+}

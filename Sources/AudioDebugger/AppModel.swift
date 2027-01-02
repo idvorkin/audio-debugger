@@ -637,7 +637,7 @@ final class AppModel {
     }
 
     /// A plain click at `time` on the timeline.
-    func seek(toTime time: Double) { seek(to: Int((time - replayOffset) * clipRate)) }
+    func seek(toTime time: Double) { seek(to: Int(((time - replayOffset) * clipRate).rounded())) }
 
     private func refreshEnvelope() {
         let b = replayBounds.clamped(to: 0..<heardClip.count)
@@ -650,9 +650,9 @@ final class AppModel {
         lanes = comparison?.rows.map { $0.lane(in: rowReplay ? zoom : nil) } ?? []
     }
 
-    /// Story 019: play row `n` from `start` seconds into it (nil: the start of the zoomed stretch, else of the row),
+    /// Story 019: play row `n` from its sample `start` (nil: the start of the zoomed stretch, else of the row),
     /// heard as `listening` says. It starts as recorded; a boosted or cleaned clip swaps in, keeping the place.
-    func play(row n: Int, at start: Double?) {
+    func play(row n: Int, at start: Int?) {
         guard let c = comparison, c.rows.indices.contains(n), !c.rows[n].samples.isEmpty else { return }
         let clip = c.rows[n].samples, rate = c.rows[n].rate
         playingRow = n
@@ -664,7 +664,7 @@ final class AppModel {
         replayLength = clip.count
         replayOpen = true
         if zoom?.samples(offset: replayOffset, rate: rate, count: clip.count) == nil { setZoom(nil) }
-        load(clip, keepPlace: false, start: start.map { Int($0 * rate) } ?? replayBounds.lowerBound)
+        load(clip, keepPlace: false, start: start ?? replayBounds.lowerBound)
         position = player.transport.position
         applyProcessing()
     }
