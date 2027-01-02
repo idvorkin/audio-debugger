@@ -187,7 +187,8 @@ three-mic set in an off-screen window; selftest: a zoom stops at its end, Esc zo
 ## 022 — Hear what Wispr Flow captured
 
 **Summary**: W (or ⇧⌘O, File › Load Recent Wispr Flow) loads the last 9 Wispr Flow dictations that still have their
-audio into the compare viewer, newest first: each row's local time, app, length, score and the numbers behind it, and
+audio into the compare viewer, newest first: each row's local time, app, length, mic (as Wispr Flow names it; blank when it
+didn't say), score and the numbers behind it, and
 what Wispr Flow heard; waveforms each from its start and overlaid spectra. 1–9 or a click play one from its start, as recorded until N or B; ⇥ goes
 back to the one before; Esc closes. Wispr Flow's database (`~/Library/Application Support/Wispr Flow/flow.sqlite`,
 `History`) is opened read-only and closed at once, whether Wispr Flow is running or not. No audio or transcript
@@ -200,7 +201,8 @@ Selftest on the real database, on 2026-11-30's commit before it was cherry-picke
 60–85) loaded, 2 then 1 played muted from the start, Esc Esc closed; `just ios-build` passed. Selftest again on
 2026-12-25 at fef6d84, before the review fixes: 9 real dictations loaded, 2 then 1 played muted. Names in the log
 and the bug report: 4edfe16, host test, and selftest on the real database on 2026-12-31 (every row and the one playing
-named, the report with name, place and length); `just ios-build` passed. Hearing the booms: to verify by Igor (run).
+named, the report with name, place and length); `just ios-build` passed. Hearing the booms: to verify by Igor (run). The mic (2027-01-02): host tests
+with made-up rows, with and without the column.
 **Why**: "Load recent Wispr Flow": to hear what Wispr Flow actually captured, as its dictations have background noise
 and booms (Igor, 2026-11-30).
 
@@ -213,6 +215,10 @@ booms Wispr Flow was given, and judge the mic and room it heard.
   - Given Wispr Flow has dictations with audio
   - When I press W
   - Then the viewer shows the newest 9, newest first, each with its time, app, length, score and transcript
+- Scenario: Which mic
+  - Given I dictated with the USB mic
+  - When I press W
+  - Then that dictation's row names it, and so does the replay panel when it plays
 - Scenario: Hear one
   - Given the dictations are open
   - When I press 2

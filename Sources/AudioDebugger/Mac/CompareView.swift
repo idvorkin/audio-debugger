@@ -160,7 +160,9 @@ private struct RowTable: View {
             GridRow {
                 ForEach(
                     [
-                        "", dictations ? "Dictation" : "Mic", "Score", "SNR", "Score floor", "Clipped", "Dropouts",
+                        ""
+                    ] + (dictations ? ["Dictation", "Mic"] : ["Mic"]) + [
+                        "Score", "SNR", "Score floor", "Clipped", "Dropouts",
                         "Peak", "Rate · top",
                     ] + (dictations ? ["Said"] : []), id: \.self
                 ) { Text($0).font(.caption.bold()).foregroundStyle(.secondary) }
@@ -177,6 +179,7 @@ private struct RowTable: View {
                         dictations
                             ? "\(row.stream.name) · \(String(format: "%.1f s", row.seconds))"
                             : "\(row.stream.name) (\(row.stream.kind.rawValue))")
+                    if dictations { Text(row.mic ?? "").lineLimit(1) }
                     if let r = row.reading {
                         Text("\(r.score)").font(.title3.bold()).foregroundStyle(scoreColor(r.score))
                         Text(r.snrDB.map { String(format: "%.0f dB", $0) } ?? "no speech")

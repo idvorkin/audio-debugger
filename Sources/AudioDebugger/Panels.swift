@@ -406,7 +406,8 @@ struct ReplayPanel: View {
             HStack {
                 Text("Replay").font(.headline)
                 if let n = model.playingRow, let row = model.replayRow {
-                    Text("\(n + 1)  \(row.stream.name)").font(.headline).foregroundStyle(rowColor(n)).lineLimit(1)
+                    Text("\(n + 1)  \(row.stream.name)\(row.mic.map { " · \($0)" } ?? "")").font(.headline)
+                        .foregroundStyle(rowColor(n)).lineLimit(1)
                 }
                 Text(processingText).foregroundStyle(.secondary)
                 if let reason = model.boostReason {
