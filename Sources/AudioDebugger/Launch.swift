@@ -225,7 +225,7 @@ enum SelfTest {
                 "capture set \(mode.rawValue, privacy: .public) captures/\(name, privacy: .public): \(files.sorted().joined(separator: " "), privacy: .public); streams \(streams?.joined(separator: "; ") ?? "no manifest", privacy: .public)"
             )
         }
-        // Story 019: the set just taken opens for comparison; 1 plays its first row raw (muted); Esc twice closes
+        // Story 019: the set just taken opens for comparison; 1 plays its first row (muted); Esc twice closes
         // the replay, then the set.
         var waited = 0
         while (model.comparison == nil || model.comparisonName != model.captureSaved) && waited < 20 {

@@ -32,8 +32,10 @@ A native macOS app for finding out how a microphone actually sounds: see the sig
   AirDrop, Messages, Mail, Files. Only when you ask; the app never sends anything on its own.
 - **Capture mics (M, Mac)**: a picker with a switch per mic (Private Mic, USB and built-in start on; Bluetooth and
   iPhone mics start off, since opening one puts AirPods in call mode or wakes the phone), at once or in turn, and the
-  seconds. Return records, until the seconds are up or you stop it (K keeps going), one capture set under
-  `captures/`: a raw WAV and a sidecar with a 0–100 score per mic, and `manifest.json` that lines the streams up. In turn (T, or ⇧M) records each mic after the other with a phrase to say. Esc stops.
+  seconds (30 at once to start). Return records one capture set under `captures/`: a raw WAV and a sidecar with a
+  0–100 score per mic, and `manifest.json` that lines the streams up. While it records, Return stops early and saves,
+  and K keeps going past the seconds. In turn (T, or ⇧M) records each mic after the other with a phrase to say. Esc
+  cancels; in turn, the mics already done are saved.
 
 ![Capture picker: a switch per mic, at once or in turn, seconds](docs/picker.png)
 - **Compare a capture set (Mac)**: the set just taken opens by itself, or any earlier one with ⌘O. Mics are ranked best
@@ -56,8 +58,9 @@ last 5 / 10 / 20 s (Space with nothing open replays 20 s). **?** lists every key
 
 ![Key sheet (?): every key and what it does](docs/keys.png)
 
-- **Space** pauses and resumes, **A** starts over, **← / →** jump a second (⇧ for five); click or drag the
-  waveform, or use the scrubber.
+- **Space** pauses and resumes, **A** starts over, **← / →** jump a second (⇧ for five); click the
+  waveform, or use the scrubber. Dragging across the waveform zooms into that stretch on the Mac (Z zooms out) and
+  scrubs on an iPhone or iPad.
 - **Noise reduction (N)**: spectral gating, with the noise profile learned from the quietest moments of the clip.
 - **Voice boost (B)**: voice band only (90 Hz–7.5 kHz), speech brought to -16 dBFS, peaks soft-limited.
 - Toggle either while it plays: it keeps your place, so you can A/B the difference.

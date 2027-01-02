@@ -10,8 +10,8 @@ public struct CapturePlan: Equatable, Sendable {
     public private(set) var mode: CaptureSet.Mode
     public private(set) var seconds: Double
 
-    /// `extras`: the mics (UIDs) switched on last time beyond those that always start on. `seconds`: the seconds chosen last time in this mode, else
-    /// the mode's default; clamped to `secondsRange`.
+    /// `extras`: the mics (UIDs) switched on last time beyond those that always start on. `seconds`: the seconds chosen
+    /// last time in this mode, else the mode's default; clamped to `secondsRange`.
     public init(mics: [Mic], extras: Set<String> = [], mode: CaptureSet.Mode, seconds: Double? = nil) {
         self.mics = mics
         self.mode = mode

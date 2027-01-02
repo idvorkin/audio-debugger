@@ -396,8 +396,8 @@ struct MeterView: View {
     }
 }
 
-/// The replay: the clip's envelope with a playhead (click or drag to seek), the transport and the processing toggles,
-/// in one row, or two when the screen is narrow (a phone).
+/// The replay: the clip's envelope with a playhead (click to seek; a drag zooms on the Mac, scrubs on iOS), the
+/// transport and the processing toggles, in one row, or two when the screen is narrow (a phone).
 struct ReplayPanel: View {
     @Environment(AppModel.self) private var model
 

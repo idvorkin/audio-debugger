@@ -122,7 +122,8 @@ slider (2–60 s). Private Mic, every USB mic and the built-in one always start 
 iPhone mics saying what opening them would do. Any of the rest switched on are remembered, and the seconds for each mode. Keys: 1–9 switch a mic, T at once / in turn, ← / → seconds, Return starts, Esc cancels.
 **Status**: Built in e0735e6 (host tests: safe mics on, risky off, remembered, digits, mode, seconds). Selftest: the
 picker opens with only the built-in mic on and both iPhones off; 1, T, → give the expected plan; Esc closes it with
-no mic opened. `docs/picker.png`. Including AirPods and Return: to verify by Igor (run).
+no mic opened. `docs/picker.png`. Private Mic, USB and built-in always on, the rest remembered (2027-01-02): host
+tests. Including AirPods and Return: to verify by Igor (run).
 **Why**: M recorded some mics and not others without saying why; a list with a switch per mic lets me pick.
 
 **Use Case**: As Igor, I want to choose which mics go into a capture set, so that I can include AirPods or an iPhone
@@ -215,7 +216,7 @@ booms Wispr Flow was given, and judge the mic and room it heard.
 - Scenario: Hear one
   - Given the dictations are open
   - When I press 2
-  - Then the second dictation plays raw from its start in the replay panel
+  - Then the second dictation plays as recorded from its start in the replay panel
 - Scenario: Not ranked
   - Given an older dictation scores better than a newer one
   - When the dictations open
