@@ -27,11 +27,12 @@ extension AppModel {
     func showComparison(_ c: Comparison, name: String, folder: URL?) {
         closeReplay()
         comparisonError = nil
+        playingRow = nil
+        previousRow = nil
+        listening = RowListening()
         comparison = c
         comparisonName = name
         comparisonFolder = folder
-        playingRow = nil
-        previousRow = nil
         let rows = c.logRows
         SessionLog.shared.event("comparison_open", ["set": name, "rows": rows, "mode": c.set.mode.rawValue])
         Log.app.info("comparison \(name, privacy: .public): \(rows.joined(separator: ", "), privacy: .public)")
@@ -57,23 +58,32 @@ extension AppModel {
         SessionLog.shared.event("comparison_closed")
     }
 
-    /// Digits: play row `n` (0-based), raw, from the place on the set's timeline being heard now. Dictations are
-    /// separate recordings, so each plays from its start.
-    func playRow(_ n: Int) {
+    /// Digits, and a click on a mic's row or line: play row `n` (0-based) from the place on the set's timeline being
+    /// heard now, or from the start once that has ended. Dictations are separate recordings, so each plays from its start. `window`: zoom there and play that
+    /// stretch from its start instead (a drag across the waveforms).
+    func playRow(_ n: Int, zoom window: TimeWindow? = nil) {
         guard let c = comparison, c.rows.indices.contains(n), !c.rows[n].samples.isEmpty else { return }
         let row = c.rows[n]
-        var start = 0.0
+        if let window, window.samples(offset: row.offset, rate: row.rate, count: row.samples.count) == nil { return }
+        var start: Int?
         if let current = playingRow, replayOpen, c.rows.indices.contains(current) {
-            if c.kind == .captureSet { start = Comparison.position(seconds(position), from: c.rows[current], to: row) }
+            if c.kind == .captureSet {
+                start = Comparison.start(switching: player.transport, from: c.rows[current], to: row)
+            }
             if current != n { previousRow = current }
         }
-        playRaw(row.samples, rate: row.rate, at: start >= row.seconds ? 0 : start)
-        playingRow = n
+        if let window {
+            start = nil
+            setZoom(window)
+        } else if playingRow == nil || (c.kind == .dictations && playingRow != n) {
+            setZoom(nil)  // a live replay's zoom, or another recording's
+        }
+        play(row: n, at: start)
         SessionLog.shared.event(
             "comparison_play",
-            ["row": n + 1, c.kind == .dictations ? "dictation" : "mic": row.stream.name, "at": start])
+            ["row": n + 1, c.kind == .dictations ? "dictation" : "mic": row.stream.name, "at": seconds(position)])
         Log.replay.info(
-            "comparison: row \(n + 1) \(row.stream.name, privacy: .public) from \(start, format: .fixed(precision: 2), privacy: .public)s"
+            "comparison: row \(n + 1) \(row.stream.name, privacy: .public) from \(self.seconds(self.position), format: .fixed(precision: 2), privacy: .public)s"
         )
     }
 
@@ -82,17 +92,18 @@ extension AppModel {
         guard let other = previousRow else { return }
         playRow(other)
     }
+
+    /// A plain click at `time` in row `n`'s lane: on the row being heard it moves the playhead there, on another it
+    /// switches to that mic at the same moment.
+    func clickLane(_ n: Int, at time: Double) {
+        if replayOpen && playingRow == n { seek(toTime: time) } else { playRow(n) }
+    }
+
+    /// A drag across row `n`'s lane: zoom every lane there and hear that stretch of that mic.
+    func selectLane(_ n: Int, _ window: TimeWindow) {
+        if replayOpen && playingRow == n { zoomReplay(to: window) } else { playRow(n, zoom: window) }
+    }
 }
-
-private let rowColors: [Color] = [
-    Color(red: 0.36, green: 0.62, blue: 0.95), Color(red: 0.95, green: 0.55, blue: 0.25),
-    Color(red: 0.45, green: 0.8, blue: 0.45), Color(red: 0.85, green: 0.45, blue: 0.85),
-    Color(red: 0.9, green: 0.8, blue: 0.3), Color(red: 0.4, green: 0.85, blue: 0.85),
-    Color(red: 0.9, green: 0.25, blue: 0.3), Color(red: 0.55, green: 0.35, blue: 0.95),
-    Color(red: 0.62, green: 0.45, blue: 0.32),
-]
-
-func rowColor(_ i: Int) -> Color { rowColors[i % rowColors.count] }
 
 struct CompareView: View {
     @Environment(AppModel.self) private var model
@@ -115,8 +126,8 @@ struct CompareView: View {
                     Spacer()
                     Text(
                         dictations
-                            ? "1–9 listen (raw)   ⇥ back to the one before   W reload   Esc close"
-                            : "1–9 listen (raw)   ⇥ A/B   ⌘O open   ⌘R reveal   ⇧⌘S share   Esc close"
+                            ? "1–9 or click: listen   drag: zoom   ⇥ back to the one before   W reload   Esc close"
+                            : "1–9 or click: listen   drag: zoom   ⇥ A/B   ⌘O open   ⌘R reveal   ⇧⌘S share   Esc close"
                     )
                     .foregroundStyle(.secondary)
                     .font(.callout)
@@ -128,6 +139,14 @@ struct CompareView: View {
                 Plot(title: "Long-term spectrum (dBFS)") { SpectrumOverlay(comparison: c) }
             }
         }
+    }
+}
+
+/// Where each playable row of the table is, by its number cell.
+private struct RowBounds: PreferenceKey {
+    static let defaultValue: [Int: Anchor<CGRect>] = [:]
+    static func reduce(value: inout [Int: Anchor<CGRect>], nextValue: () -> [Int: Anchor<CGRect>]) {
+        value.merge(nextValue()) { a, _ in a }
     }
 }
 
@@ -148,10 +167,12 @@ private struct RowTable: View {
             }
             ForEach(Array(comparison.rows.enumerated()), id: \.offset) { i, row in
                 GridRow {
+                    let clickable = !row.samples.isEmpty
                     Text("\(i + 1)").font(.system(.body, design: .monospaced).bold())
                         .foregroundStyle(model.playingRow == i ? Color.white : rowColor(i))
                         .padding(.horizontal, 4)
                         .background(model.playingRow == i ? rowColor(i) : .clear, in: RoundedRectangle(cornerRadius: 3))
+                        .anchorPreference(key: RowBounds.self, value: .bounds) { clickable ? [i: $0] : [:] }
                     Text(
                         dictations
                             ? "\(row.stream.name) · \(String(format: "%.1f s", row.seconds))"
@@ -177,62 +198,120 @@ private struct RowTable: View {
             }
         }
         .font(.callout)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        // A click anywhere on a row plays it, as its number does: one button per row, over the grid's whole width.
+        .overlayPreferenceValue(RowBounds.self) { bounds in
+            GeometryReader { geo in
+                ForEach(bounds.keys.sorted(), id: \.self) { i in
+                    if let anchor = bounds[i] {
+                        let frame = geo[anchor]
+                        Button {
+                            model.playRow(i)
+                        } label: {
+                            rowColor(i).opacity(model.playingRow == i ? 0.15 : 0).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .frame(width: geo.size.width, height: frame.height + 4)
+                        .position(x: geo.size.width / 2, y: frame.midY)
+                        .help(comparison.rows[i].text ?? "Hear \(comparison.rows[i].stream.name) (\(i + 1))")
+                        .accessibilityLabel("Play \(comparison.rows[i].stream.name)")
+                    }
+                }
+            }
+        }
     }
 
     private func scoreColor(_ s: Int) -> Color { s >= 75 ? green : s >= 50 ? amber : red }
 }
 
 /// Each row's envelope on one time axis, placed by its offset; the playing row shows a playhead. Every lane has the same
-/// gain (the loudest row's peak fills its lane), so a quiet mic still looks quieter.
+/// gain (the loudest row's peak fills its lane), so a quiet mic still looks quieter. A click on a lane plays that mic (or
+/// moves its playhead); a drag zooms every lane (story 028).
 private struct AlignedWaveforms: View {
     @Environment(AppModel.self) private var model
     let comparison: Comparison
 
     var body: some View {
-        let span = max(comparison.span, 0.001)
+        let window =
+            (model.rowReplay ? model.zoom : nil) ?? TimeWindow(start: 0, end: max(comparison.span, 0.001))
         let rows = comparison.rows.enumerated().filter { !$0.element.samples.isEmpty }
         let loudest = rows.map(\.element.peak).max() ?? 1
         let gain = CGFloat(1 / max(loudest, 1e-4))
         let playing = model.playingRow
         let at = model.seconds(model.position)
-        Canvas { ctx, size in
-            let laneHeight = size.height / CGFloat(max(1, rows.count))
-            for (lane, (i, row)) in rows.enumerated() {
-                let env = row.envelope
-                let x0 = CGFloat(row.offset / span) * size.width
-                let w = CGFloat(row.seconds / span) * size.width
-                let mid = laneHeight * (CGFloat(lane) + 0.5)
-                var path = Path()
-                for (k, b) in env.enumerated() {
-                    let x = x0 + w * CGFloat(k) / CGFloat(env.count)
-                    path.move(to: CGPoint(x: x, y: mid - CGFloat(b.max) * gain * laneHeight / 2))
-                    path.addLine(to: CGPoint(x: x, y: mid - CGFloat(b.min) * gain * laneHeight / 2))
+        let lanes = model.lanes
+        GeometryReader { geo in
+            Canvas { ctx, size in
+                let laneHeight = size.height / CGFloat(max(1, rows.count))
+                for (lane, (i, row)) in rows.enumerated() {
+                    let mid = laneHeight * (CGFloat(lane) + 0.5)
+                    let top = mid - laneHeight / 2
+                    if playing == i {
+                        ctx.fill(
+                            Path(CGRect(x: 0, y: top, width: size.width, height: laneHeight)),
+                            with: .color(rowColor(i).opacity(0.12)))
+                    }
+                    if lanes.indices.contains(i), let drawn = lanes[i] {
+                        let x0 = CGFloat(window.fraction(of: drawn.window.start)) * size.width
+                        let w = CGFloat(drawn.window.seconds / window.seconds) * size.width
+                        var path = Path()
+                        for (k, b) in drawn.envelope.enumerated() {
+                            let x = x0 + w * CGFloat(k) / CGFloat(drawn.envelope.count)
+                            path.move(to: CGPoint(x: x, y: mid - CGFloat(b.max) * gain * laneHeight / 2))
+                            path.addLine(to: CGPoint(x: x, y: mid - CGFloat(b.min) * gain * laneHeight / 2))
+                        }
+                        ctx.stroke(path, with: .color(rowColor(i)), lineWidth: 1)
+                    }
+                    ctx.draw(
+                        Text("\(i + 1) \(row.stream.name)").font(.caption).foregroundColor(rowColor(i)),
+                        at: CGPoint(x: 4, y: top + 8), anchor: .leading)
+                    if playing == i {
+                        let x = CGFloat(window.fraction(of: row.offset + at)) * size.width
+                        var head = Path()
+                        head.move(to: CGPoint(x: x, y: top))
+                        head.addLine(to: CGPoint(x: x, y: top + laneHeight))
+                        ctx.stroke(head, with: .color(.white), lineWidth: 1.5)
+                    }
                 }
-                ctx.stroke(path, with: .color(rowColor(i)), lineWidth: 1)
-                ctx.draw(
-                    Text("\(i + 1) \(row.stream.name)").font(.caption).foregroundColor(rowColor(i)),
-                    at: CGPoint(x: 4, y: mid - laneHeight / 2 + 8), anchor: .leading)
-                if playing == i {
-                    let x = CGFloat((row.offset + at) / span) * size.width
-                    var head = Path()
-                    head.move(to: CGPoint(x: x, y: mid - laneHeight / 2))
-                    head.addLine(to: CGPoint(x: x, y: mid + laneHeight / 2))
-                    ctx.stroke(head, with: .color(.white), lineWidth: 1.5)
-                }
+                drawSelection(model.selecting, in: window, ctx, size)
             }
+            .contentShape(Rectangle())
+            .gesture(
+                model.timeDrag(
+                    width: geo.size.width, in: window,
+                    click: { t, p in
+                        if let n = row(at: p, geo.size, rows.map(\.offset)) { model.clickLane(n, at: t) }
+                    },
+                    select: { w, p in
+                        if let n = row(at: p, geo.size, rows.map(\.offset)) { model.selectLane(n, w) }
+                    }))
         }
+        .help("Click a mic to hear it; drag across to zoom in and hear that stretch; Z or Esc zooms out")
+    }
+
+    /// The row whose lane `p` is in.
+    private func row(at p: CGPoint, _ size: CGSize, _ rows: [Int]) -> Int? {
+        guard !rows.isEmpty, size.height > 0 else { return nil }
+        return rows[min(rows.count - 1, max(0, Int(p.y / size.height * CGFloat(rows.count))))]
     }
 }
 
-/// Every row's long-term spectrum on one log-frequency axis, 40 Hz to 24 kHz, -120 to 0 dBFS.
+/// Every row's long-term spectrum on one log-frequency axis, 40 Hz to 24 kHz, -120 to 0 dBFS; the playing row's line is
+/// thicker. A click on a line plays that mic.
 private struct SpectrumOverlay: View {
+    @Environment(AppModel.self) private var model
     let comparison: Comparison
 
+    private static let lo = log10(40.0), hi = log10(24_000.0)
+    private static let depth: CGFloat = 120
+
     var body: some View {
+        let playing = model.playingRow
         Canvas { ctx, size in
-            let lo = log10(40.0), hi = log10(24_000.0)
-            func x(_ hz: Float) -> CGFloat { CGFloat((log10(Double(hz)) - lo) / (hi - lo)) * size.width }
-            func y(_ db: Float) -> CGFloat { CGFloat(min(120, max(0, -db)) / 120) * size.height }
+            func x(_ hz: Float) -> CGFloat {
+                CGFloat((log10(Double(hz)) - Self.lo) / (Self.hi - Self.lo)) * size.width
+            }
+            func y(_ db: Float) -> CGFloat { min(Self.depth, max(0, CGFloat(-db))) / Self.depth * size.height }
             for hz: Float in [100, 1000, 8000] {
                 var grid = Path()
                 grid.move(to: CGPoint(x: x(hz), y: 0))
@@ -248,8 +327,20 @@ private struct SpectrumOverlay: View {
                     let pt = CGPoint(x: x(p.hz), y: y(p.db))
                     if k == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
                 }
-                ctx.stroke(path, with: .color(rowColor(i)), lineWidth: 1.5)
+                ctx.stroke(path, with: .color(rowColor(i)), lineWidth: playing == i ? 3 : 1.5)
             }
         }
+        .overlay {
+            GeometryReader { geo in
+                Color.clear.contentShape(Rectangle())
+                    .onTapGesture { p in
+                        let across = Double(p.x / max(1, geo.size.width))
+                        let hz = Float(pow(10, Self.lo + across * (Self.hi - Self.lo)))
+                        let db = Float(-p.y / max(1, geo.size.height) * Self.depth)
+                        if let n = comparison.row(nearHz: hz, db: db) { model.playRow(n) }
+                    }
+            }
+        }
+        .help("Click a line to hear that mic")
     }
 }

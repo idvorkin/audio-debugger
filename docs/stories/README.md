@@ -26,15 +26,16 @@ Mike Cohn use case plus Gherkin acceptance criteria. Each story: **Summary**, **
 
 | Key | Action |
 |---|---|
-| 1–9 | Switch to that mic; in a capture set, play that row raw |
+| 1–9 | Switch to that mic; in a capture set, play that row (so does a click on it) |
 | Space | Play / pause the replay; with none open, replay the last 20 s |
 | R / T / Y | Replay the last 5 / 10 / 20 s |
 | A | Replay from the start |
 | ← / → (⇧ for 5 s) | Jump back / forward 1 s |
-| N / B | Noise reduction / voice boost on and off |
+| N / B | Noise reduction / voice boost on and off (for an open capture set, its own) |
 | C | Reset held peaks, clip count and the noise readout |
 | S | Save the last 20 s as a WAV with its measurements |
-| M / ⇧M | Mac: pick mics to capture into one set, at once / in turn; in the picker 1–9 switch a mic, T at once or in turn, ← / → seconds, Return starts (Esc stops) |
+| M / ⇧M | Mac: pick mics to capture into one set, at once / in turn; in the picker 1–9 switch a mic, T at once or in turn, ← / → seconds, Return starts; while recording, Return stops and saves, K keeps going, Esc cancels |
+| Z | Mac: zoom back out (drag across a waveform to zoom in and hear that stretch) |
 | O | Mac: replay on the next output (system default, then each speaker or headphone) |
 | ⇥ | Capture set: back to the row played before, at the same place (A/B) |
 | ⌘O / ⌘R | Mac: open a capture set / reveal the open set, else the last sample, in Finder |
@@ -42,6 +43,6 @@ Mike Cohn use case plus Gherkin acceptance criteria. Each story: **Summary**, **
 | ⇧⌘S | Share the open capture set, else the last sample (AirDrop, Messages, Mail, Files…) |
 | H | Open the noise explainer (what floor, speech and separation mean) |
 | ? | Show every key |
-| Esc or ⌘. | Close the key sheet, else the replay, else the capture set |
+| Esc or ⌘. | Close the key sheet, else zoom out, else close the replay, else the capture set |
 | ⌘I | Report a bug |
 | ⇧⌘N | What's new |

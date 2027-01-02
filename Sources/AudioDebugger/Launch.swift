@@ -197,6 +197,14 @@ enum SelfTest {
         for mode in [CaptureSet.Mode.together, .inTurn] {
             model.captureSaved = nil
             _ = model.press(.character(mode == .together ? "m" : "M"), shift: mode == .inTurn)
+            // Story 017: K keeps the 2 s take at once going; Return, a second past its end, stops and saves it.
+            if mode == .together {
+                for _ in 0..<40 where model.captureRun?.clock == nil { try? await Task.sleep(for: .seconds(0.25)) }
+                _ = model.press(.character("k"), shift: false)
+                try? await Task.sleep(for: .seconds(3))
+                Log.selftest.info("K: still recording \(model.captureRun?.clock != nil, privacy: .public)")
+                _ = model.press(.character("\r"), shift: false)
+            }
             var waited = 0
             while model.captureRun != nil && waited < 60 {
                 try? await Task.sleep(for: .seconds(0.5))
@@ -217,7 +225,7 @@ enum SelfTest {
                 "capture set \(mode.rawValue, privacy: .public) captures/\(name, privacy: .public): \(files.sorted().joined(separator: " "), privacy: .public); streams \(streams?.joined(separator: "; ") ?? "no manifest", privacy: .public)"
             )
         }
-        // Story 019: the set just taken opens for comparison; 1 plays its first row raw (muted); Esc twice closes
+        // Story 019: the set just taken opens for comparison; 1 plays its first row (muted); Esc twice closes
         // the replay, then the set.
         var waited = 0
         while (model.comparison == nil || model.comparisonName != model.captureSaved) && waited < 20 {
@@ -238,6 +246,20 @@ enum SelfTest {
         try? await Task.sleep(for: .seconds(0.5))
         Log.selftest.info(
             "comparison play 1: row \(model.playingRow.map { $0 + 1 } ?? 0) replay open \(model.replayOpen, privacy: .public) playing \(model.playing, privacy: .public) length \(model.seconds(model.replayLength), format: .fixed(precision: 2), privacy: .public)s"
+        )
+        // Stories 019, 028: a quiet row's boost comes on by itself and B overrules it; a zoom plays its stretch and stops
+        // at its end; Esc zooms out and leaves the replay open.
+        let automatic = model.heard.voiceBoost, reason = model.boostReason ?? "loud enough"
+        _ = model.press(.character("b"), shift: false)
+        Log.selftest.info(
+            "comparison boost: at first \(automatic, privacy: .public) (\(reason, privacy: .public)), after B \(model.heard.voiceBoost, privacy: .public)"
+        )
+        model.zoomReplay(to: TimeWindow(start: 0.5, end: 1))
+        try? await Task.sleep(for: .seconds(1))
+        let stopped = model.seconds(model.player.transport.position)
+        _ = model.press(.escape, shift: false)
+        Log.selftest.info(
+            "zoom 0.5–1 s: stopped at \(stopped, format: .fixed(precision: 2), privacy: .public)s; Esc: zoomed \(model.zoom != nil, privacy: .public), replay open \(model.replayOpen, privacy: .public)"
         )
         _ = model.press(.escape, shift: false)
         _ = model.press(.escape, shift: false)

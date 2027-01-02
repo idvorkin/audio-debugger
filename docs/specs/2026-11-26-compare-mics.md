@@ -19,8 +19,9 @@ The live view does not change.
 | All at once (default) | M | every input except Bluetooth and Continuity (iPhone) | Opening AirPods drops them into call mode, music and all; opening an iPhone mic wakes the phone. Neither should happen by accident |
 | In turn | ⇧M | every input, Bluetooth and Continuity included | One mic open at a time, the same phrase each time: for mics that can't run together, and for A/B listening |
 
-Since story 021 these are only the picker's starting switches (and a scripted run's mics): M and ⇧M open a picker
-where any mic, Bluetooth and Continuity included, can be switched on, the mode flipped and the seconds set.
+Since story 021 the table is only a scripted run's mics: M and ⇧M open a picker where any mic, Bluetooth and
+Continuity included, can be switched on, the mode flipped and the seconds set. Which switches start on is in
+[story 021](../stories/05-comparing-mics.md#021--pick-which-mics-to-capture).
 
 `Mic.Kind` gains `.continuity` (Core Audio transport `ccwd`/`ccwl`, `kAudioDeviceTransportTypeContinuityCapture*`);
 today those land in `.other`. `Mic.choose` keeps them after the built-in mic, as now.
@@ -33,11 +34,11 @@ it a scripted run refuses to start, so a selftest can never open AirPods or wake
 
 **All at once.** One `Capture` per mic (each owns a ring buffer). Open them all, in parallel on their own queues. The
 take starts only once every mic has opened or failed, so every row covers the same span: a Bluetooth mic can take
-seconds. Then record `seconds` (default 10, at most 15, under the 20 s ring), take the newest `seconds` from each
-ring, close them all. The live mic carries on throughout.
+seconds. Then record `seconds` (default 30, at most 60; Return ends it early, K keeps it going to 120 s, which each
+ring holds), take the newest samples of that length from each ring, close them all. The live mic carries on throughout.
 
 **In turn.** The same phrase on screen for each mic: open it, wait for it to open (or fail, recorded and skipped),
-show "Say: …" with a countdown, record `seconds` (default 6), close it, next. The live mic carries on, as in all at
+show "Say: …" with the time so far, record `seconds` (default 6; Return and K as above), close it, next. The live mic carries on, as in all at
 once. A failed open never stops the run.
 
 **Alignment.** Each stream ends at the arrival timestamp of the newest buffer included in its take. Capture stamps
@@ -85,7 +86,7 @@ manifest.json
 }
 ```
 
-`mode` is `together` or `inTurn`. A failed stream has `error` and no `file`. The `CaptureSet` type (AudioCore, no
+`mode` is `together` or `inTurn`. `seconds` is the longest take recorded, not the length planned. A failed stream has `error` and no `file`. The `CaptureSet` type (AudioCore, no
 Accelerate) encodes and decodes it, host-tested both ways, and rejects an unknown `version`.
 
 ## The score
@@ -95,7 +96,7 @@ A port of the score another app gives a call's mic, exactly:
 the floor; SNR 50 points (30 dB full), floor 20 (−60 dBFS full, −30 none), clipping 15 (none full, 10 % of pieces
 none), dropouts 15 (none full, 20 % none); no speech scales the other three to 100.
 
-**One stream is one window**, not the median of 5 s windows: a 6–15 s take of a phrase is short, and splitting it
+**One stream is one window**, not the median of 5 s windows: a take of a phrase is short, and splitting it
 would score the pause between words on its own. The host test pins the port with vectors produced by running
 the original function (a recorded fixture, not hand-computed), so the two never drift.
 
@@ -117,9 +118,10 @@ place in the main window (not a sheet: a sheet can't be screenshotted, and the w
   frequency (amber under 8 kHz).
 - Waveforms on one shared time axis (placed by `offset`), all at one gain (the loudest row's peak fills its lane), so
   a quieter mic looks quieter; and every row's long-term spectrum overlaid on one log-frequency chart.
-- **Listen raw**: digits 1–9 play that row through the replay panel **as recorded**: no noise reduction, no boost, no
-  normalizing, because those would erase the level and floor differences being compared. N / B are disabled while a
-  row plays and the saved toggles are untouched. A digit carries the place over from the row playing, on the set's
+- **Listen**: digits 1–9, or a click on the row, its waveform or its spectrum line, play that row through the replay
+  panel **as recorded**: no noise reduction, no normalizing, because those would erase the level and floor differences being
+  compared. A quiet row is the exception: voice boost comes on by itself and says why (2027-01-02, Igor). N / B apply to
+  the open set only, and the saved toggles are untouched. A digit carries the place over from the row playing, on the set's
   timeline (seconds plus offset, since rows differ in rate and start); **⇥** goes back to the row played before, at the
   same place, for A/B. Space with nothing playing plays the last row (or row 1).
 - Reveal in Finder (⌘R). Sharing a set or a sample (`ShareLink`) is ad-ejj, a separate change; when it lands, sharing

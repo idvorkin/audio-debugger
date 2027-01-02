@@ -99,6 +99,7 @@ enum Keys {
         case 124: key = .right
         default:
             guard let c = event.charactersIgnoringModifiers else { return false }
+            if c == "\r", event.isARepeat { return true }
             key = .character(c)
         }
         return model.press(key, shift: event.modifierFlags.contains(.shift))

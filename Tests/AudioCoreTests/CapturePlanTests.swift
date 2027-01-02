@@ -10,22 +10,27 @@ private let iphone = Mic(uid: "c", name: "iPhone", kind: .continuity)
 private let usbMic = Mic(uid: "d", name: "USB", kind: .usb)
 private let all = [airpods, macbook, iphone, usbMic]
 
-@Test func safeMicsStartOnRiskyOnesOff() {
-    let p = CapturePlan(mics: all, remembered: nil, mode: .together)
-    #expect(p.selected == [macbook, usbMic])
+@Test func privateUsbAndBuiltInStartOnTheRestOff() {
+    let mine = Mic(uid: Mic.privateUID, name: "Private Mic", kind: .other)
+    let virtual = Mic(uid: "v", name: "Some Virtual Mic", kind: .other)
+    let p = CapturePlan(mics: all + [mine, virtual], mode: .together)
+    #expect(p.selected == [macbook, usbMic, mine])
     #expect(CapturePlan.risk(airpods) != nil)
     #expect(CapturePlan.risk(iphone) != nil)
     #expect(CapturePlan.risk(usbMic) == nil)
 }
 
-@Test func rememberedChoiceWinsWhenPresent() {
-    #expect(CapturePlan(mics: all, remembered: ["a", "d"], mode: .together).selected == [airpods, usbMic])
-    // Nothing remembered is plugged in: back to the safe defaults.
-    #expect(CapturePlan(mics: all, remembered: ["gone"], mode: .together).selected == [macbook, usbMic])
+@Test func extrasAreRememberedAndNeverReplaceTheDefaults() {
+    var p = CapturePlan(mics: all, mode: .together)
+    p.toggle(0)  // AirPods on
+    p.toggle(1)  // MacBook off, this time only
+    #expect(p.extras == ["a"])
+    #expect(CapturePlan(mics: all, extras: Set(p.extras), mode: .together).selected == [airpods, macbook, usbMic])
+    #expect(CapturePlan(mics: all, extras: ["gone"], mode: .together).selected == [macbook, usbMic])
 }
 
 @Test func digitsSwitchMicsInListOrder() {
-    var p = CapturePlan(mics: all, remembered: nil, mode: .together)
+    var p = CapturePlan(mics: all, mode: .together)
     p.toggle(0)  // AirPods on
     p.toggle(1)  // MacBook off
     p.toggle(9)  // no such mic: nothing
@@ -33,19 +38,19 @@ private let all = [airpods, macbook, iphone, usbMic]
 }
 
 @Test func modeAndSecondsStayInRange() {
-    var p = CapturePlan(mics: all, remembered: nil, mode: .together)
-    #expect(p.seconds == 10)
+    var p = CapturePlan(mics: all, mode: .together)
+    #expect(p.seconds == 30)
     p.toggleMode()
     #expect(p.mode == .inTurn)
-    for _ in 0..<20 { p.adjust(by: 1) }
-    #expect(p.seconds == 15)
-    for _ in 0..<20 { p.adjust(by: -1) }
+    for _ in 0..<80 { p.adjust(by: 1) }
+    #expect(p.seconds == 60)
+    for _ in 0..<80 { p.adjust(by: -1) }
     #expect(p.seconds == 2)
-    #expect(CapturePlan(mics: all, remembered: nil, mode: .inTurn).seconds == 6)
+    #expect(CapturePlan(mics: all, mode: .inTurn).seconds == 6)
 }
 
 @Test func rememberedSecondsStartTheSliderWithinRange() {
-    #expect(CapturePlan(mics: all, remembered: nil, mode: .together, seconds: 13).seconds == 13)
-    #expect(CapturePlan(mics: all, remembered: nil, mode: .inTurn, seconds: 40).seconds == 15)
-    #expect(CapturePlan(mics: all, remembered: nil, mode: .inTurn, seconds: 0).seconds == 2)
+    #expect(CapturePlan(mics: all, mode: .together, seconds: 13).seconds == 13)
+    #expect(CapturePlan(mics: all, mode: .inTurn, seconds: 90).seconds == 60)
+    #expect(CapturePlan(mics: all, mode: .inTurn, seconds: 0).seconds == 2)
 }

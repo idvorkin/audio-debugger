@@ -30,15 +30,18 @@ A native macOS app for finding out how a microphone actually sounds: see the sig
   separation, peak and clipped samples, under `~/Library/Application Support/AudioDebugger/samples/`.
 - **Share (⇧⌘S) and Reveal (⌘R, Mac)**: the last sample (or the open capture set) through the system share sheet:
   AirDrop, Messages, Mail, Files. Only when you ask; the app never sends anything on its own.
-- **Capture mics (M, Mac)**: a picker with a switch per mic (Bluetooth and iPhone mics start off, since opening one
-  puts AirPods in call mode or wakes the phone), at once or in turn, and the seconds. Return records one capture set
-  under `captures/`: a raw WAV and a sidecar with a 0–100 score per mic, and `manifest.json` that lines the streams
-  up. In turn (T, or ⇧M) records each mic after the other with a phrase to say. Esc stops.
+- **Capture mics (M, Mac)**: a picker with a switch per mic (Private Mic, USB and built-in start on; Bluetooth and
+  iPhone mics start off, since opening one puts AirPods in call mode or wakes the phone), at once or in turn, and the
+  seconds (30 at once to start). Return records one capture set under `captures/`: a raw WAV and a sidecar with a
+  0–100 score per mic, and `manifest.json` that lines the streams up. While it records, Return stops early and saves,
+  and K keeps going past the seconds. In turn (T, or ⇧M) records each mic after the other with a phrase to say. Esc
+  cancels; in turn, the mics already done are saved.
 
 ![Capture picker: a switch per mic, at once or in turn, seconds](docs/picker.png)
 - **Compare a capture set (Mac)**: the set just taken opens by itself, or any earlier one with ⌘O. Mics are ranked best
-  to worst with the numbers behind the score, their waveforms lined up in time and their spectra overlaid; 1–9 play a
-  mic as recorded, and ⇥ flips back to the one before at the same place.
+  to worst with the numbers behind the score, their waveforms lined up in time and their spectra overlaid; 1–9 or a
+  click play a mic (as recorded, a quiet one boosted; N and B change that), ⇥ flips back to the one before at the same
+  place, and a drag across a waveform zooms into that stretch and plays it (Z zooms out).
 
 ![Capture set viewer: mics ranked by score, aligned waveforms, overlaid spectra](docs/compare.png)
 - **Recent Wispr Flow dictations (W or ⇧⌘O, Mac)**: the last 9 that still have their audio, in the same viewer, newest
@@ -55,8 +58,9 @@ last 5 / 10 / 20 s (Space with nothing open replays 20 s). **?** lists every key
 
 ![Key sheet (?): every key and what it does](docs/keys.png)
 
-- **Space** pauses and resumes, **A** starts over, **← / →** jump a second (⇧ for five); click or drag the
-  waveform, or use the scrubber.
+- **Space** pauses and resumes, **A** starts over, **← / →** jump a second (⇧ for five); click the
+  waveform, or use the scrubber. Dragging across the waveform zooms into that stretch on the Mac (Z zooms out) and
+  scrubs on an iPhone or iPad.
 - **Noise reduction (N)**: spectral gating, with the noise profile learned from the quietest moments of the clip.
 - **Voice boost (B)**: voice band only (90 Hz–7.5 kHz), speech brought to -16 dBFS, peaks soft-limited.
 - Toggle either while it plays: it keeps your place, so you can A/B the difference.

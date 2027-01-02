@@ -6,6 +6,9 @@ public struct Mic: Identifiable, Hashable, Sendable {
         case builtIn, usb, bluetooth, wired, continuity, other
     }
 
+    /// Igor's own virtual mic, "Private Mic". By UID: to Core Audio it is one virtual device among others.
+    public static let privateUID = "com.idvorkin.logicalmic"
+
     public let uid: String
     public let name: String
     public let kind: Kind

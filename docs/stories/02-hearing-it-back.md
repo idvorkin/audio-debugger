@@ -39,8 +39,8 @@ obvious keys: R was 20 s and F 5 s, which nobody could guess.
 
 ## 004 — Pause, replay and scrub
 
-**Summary**: Space pauses and resumes; A starts over; the scrubber, a click or drag on the waveform, and the arrow
-keys seek.
+**Summary**: Space pauses and resumes; A starts over; the scrubber, a click on the waveform (on the phone, a drag too), and the
+arrow keys seek. On the Mac a drag zooms (story 028).
 **Status**: Done (06c69ad; host test for the transport; selftest: pause holds, seek to the middle, restart)
 **Why**: A replay needs pause, start over and a scrubber.
 
