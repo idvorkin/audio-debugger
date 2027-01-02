@@ -5,10 +5,11 @@ Mac only. Design: [docs/specs/2026-11-26-compare-mics.md](../specs/2026-11-26-co
 ## 017 — Capture every mic at once
 
 **Summary**: M records the mics chosen in its picker (story 021; Bluetooth and iPhone mics start off) at the same
-time for the picker's seconds (10 s to start), into one capture set: a folder with each mic's raw WAV, its measurements, and a manifest that lines the
+time for the picker's seconds (10 s to start), or until stopped, into one capture set: a folder with each mic's raw WAV, its measurements, and a manifest that lines the
 streams up.
 **Status**: Built in e845c84 (ad-ppq; host tests for the manifest, offsets, mic filter and score; a failed or
-silent mic left out of the offsets in 70bdc6b, host test). Selftest: a 2 s set of the built-in mic alone. Several mics at once, and AirPods left alone: to verify by Igor (run).
+silent mic left out of the offsets in 70bdc6b, host test). Selftest: a 2 s set of the built-in mic alone, kept going
+with K and stopped with Return at 3 s ("Record as long as I want", 2027-01-02). Several mics at once, and AirPods left alone: to verify by Igor (run).
 **Why**: Every stream captured at once can be loaded together later, in a view that shows the difference.
 
 **Use Case**: As Igor, I want to record the same moment through every mic on the Mac, so that I can compare them on
@@ -20,6 +21,18 @@ the same sound later.
   - Given the built-in mic and a USB mic are connected
   - When I press M and talk for 10 s
   - Then a capture set holds a WAV from each, covering the same 10 s, and the manifest gives each one's offset
+- Scenario: Stop early
+  - Given a 10 s take is recording
+  - When I press Return or click Stop and save at 6 s
+  - Then the set is saved with 6 s from each mic (in turn: this mic's take ends and the next mic opens)
+- Scenario: Keep going
+  - Given a 10 s take is recording
+  - When I press K or click Keep going
+  - Then it records past 10 s until I stop it, 120 s at most
+- Scenario: Cancel
+  - Given a take at once is recording
+  - When I press Esc
+  - Then nothing is saved
 - Scenario: A slow mic does not shorten the others
   - Given one mic takes 3 s to open
   - When I press M
@@ -59,11 +72,13 @@ that can't record together.
 ## 019 — Compare a capture set
 
 **Summary**: A viewer loads a capture set, just taken or earlier (⌘O), and ranks the mics best to worst with a
-0–100 score and the numbers behind it, aligned waveforms and spectra, and one key per mic to listen (as recorded)
-and A/B.
+0–100 score and the numbers behind it, aligned waveforms and spectra, and one key or click per mic to listen and A/B.
+Rows play as recorded, except that a quiet one (speech under -24 dBFS, or with no clear speech a peak under -12) gets
+voice boost by itself and says why; N and B work here too, for the open set only, and B's choice then holds for every row.
 **Status**: Built in 9737f0c (ad-ppq). Host test: a four-stream fixture set loads, ranks, aligns and maps A/B places.
 Selftest: the one-mic set just taken opens, 1 plays it raw, Esc Esc closes. Three mics, ⇥ by ear and ⌘O: to verify
-by Igor (run).
+by Igor (run). Clicks, N and B, and the boost by itself (2027-01-02): host tests for the boost's rule and the nearest
+spectrum line; synthetic clicks on a real three-mic set in an off-screen window; selftest for the boost and B.
 **Why**: Comparison views show which mic is best and which is worst.
 
 **Use Case**: As Igor, I want the mics side by side with a ranking, so that I can pick the best and see why the worst
@@ -79,6 +94,18 @@ is worst.
   - Given the viewer is open
   - When I press 2, then ⇥
   - Then row 2 plays in the replay panel, and ⇥ switches to the row played before at the same place
+- Scenario: Click a mic
+  - Given row 1 is playing
+  - When I click row 2, its waveform or its spectrum line
+  - Then row 2 plays from the same moment, and the replay panel names it in its colour
+- Scenario: A quiet mic
+  - Given the wireless mic recorded speech at -29 dBFS
+  - When I play its row
+  - Then voice boost is on, and the replay panel says it came on by itself and why
+- Scenario: As recorded
+  - Given voice boost came on by itself
+  - When I press B
+  - Then this row and every other one in the set play as recorded
 - Scenario: An old set
   - Given a capture set from last week
   - When I press ⌘O and choose it
@@ -87,8 +114,8 @@ is worst.
 ## 021 — Pick which mics to capture
 
 **Summary**: M (and ⇧M) opens a picker in the main window: a switch per mic, at once or in turn, and a seconds
-slider. USB and built-in mics start on; Bluetooth and iPhone mics start off, each saying what opening it would do. The
-mics chosen are remembered, and the seconds for each mode. Keys: 1–9 switch a mic, T at once / in turn, ← / → seconds, Return starts, Esc cancels.
+slider (2–60 s). Private Mic, every USB mic and the built-in one always start on; the rest start off, Bluetooth and
+iPhone mics saying what opening them would do. Any of the rest switched on are remembered, and the seconds for each mode. Keys: 1–9 switch a mic, T at once / in turn, ← / → seconds, Return starts, Esc cancels.
 **Status**: Built in e0735e6 (host tests: safe mics on, risky off, remembered, digits, mode, seconds). Selftest: the
 picker opens with only the built-in mic on and both iPhones off; 1, T, → give the expected plan; Esc closes it with
 no mic opened. `docs/picker.png`. Including AirPods and Return: to verify by Igor (run).
@@ -99,6 +126,10 @@ when I mean to, and never by accident.
 
 **Acceptance Criteria**
 
+- Scenario: The usual mics always on
+  - Given I took the last set with the built-in mic switched off
+  - When I press M
+  - Then Private Mic, every USB mic and the built-in mic are on
 - Scenario: Safe mics on, risky ones off
   - Given the built-in mic, AirPods and an iPhone are listed
   - When I press M
@@ -120,11 +151,39 @@ when I mean to, and never by accident.
   - When I press Esc
   - Then the picker closes and no mic is opened
 
+## 028 — Zoom into a stretch and hear it
+
+**Summary**: Press and drag across the stacked waveforms or the replay's own: the stretch is shaded, then every waveform
+zooms into it and it plays, stopping at its end. Space or A plays it again, and 1–9, ⇥ or a click switch mic inside it, to
+compare one word on each mic. Drag again to go closer. Z, Esc or the Zoom out button shows the whole recording again. A
+press that doesn't move is a click: in the lane being heard, or the replay, it moves the playhead. A drag over another
+mic's lane plays that mic. On the phone a drag on the replay still scrubs.
+**Status**: Built 2027-01-02 (host tests: selection, per-stream samples, the transport's bounds; synthetic drags on a real
+three-mic set in an off-screen window; selftest: a zoom stops at its end, Esc zooms out). By ear: to verify by Igor (run).
+**Why**: "I should be able to select an area by pressing and holding … and then that should zoom in" (Igor, 2027-01-02).
+
+**Use Case**: As Igor, I want to pick out one moment and hear it on each mic, so that I can compare the same word closely.
+
+**Acceptance Criteria**
+
+- Scenario: Zoom and hear
+  - Given a capture set is open
+  - When I drag from 2.5 s to 4.5 s across mic 1's waveform
+  - Then every waveform shows 2.5–4.5 s and mic 1 plays that stretch, then stops
+- Scenario: The same stretch on another mic
+  - Given the stretch on mic 1 has played to its end
+  - When I press 2
+  - Then mic 2 plays the same stretch from its start
+- Scenario: Zoom out
+  - Given I am zoomed in
+  - When I press Z or Esc
+  - Then the whole recording shows, and the replay stays open where it was
+
 ## 022 — Hear what Wispr Flow captured
 
 **Summary**: W (or ⇧⌘O, File › Load Recent Wispr Flow) loads the last 9 Wispr Flow dictations that still have their
 audio into the compare viewer, newest first: each row's local time, app, length, score and the numbers behind it, and
-what Wispr Flow heard; waveforms each from its start and overlaid spectra. 1–9 play one raw, from its start; ⇥ goes
+what Wispr Flow heard; waveforms each from its start and overlaid spectra. 1–9 or a click play one from its start, as recorded until N or B; ⇥ goes
 back to the one before; Esc closes. Wispr Flow's database (`~/Library/Application Support/Wispr Flow/flow.sqlite`,
 `History`) is opened read-only and closed at once, whether Wispr Flow is running or not. No audio or transcript
 is written to disk. The logs name each dictation (its time and app) with its score and length, and say which one

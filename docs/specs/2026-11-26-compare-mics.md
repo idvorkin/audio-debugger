@@ -33,7 +33,7 @@ it a scripted run refuses to start, so a selftest can never open AirPods or wake
 
 **All at once.** One `Capture` per mic (each owns a ring buffer). Open them all, in parallel on their own queues. The
 take starts only once every mic has opened or failed, so every row covers the same span: a Bluetooth mic can take
-seconds. Then record `seconds` (default 10, at most 15, under the 20 s ring), take the newest `seconds` from each
+seconds. Then record `seconds` (default 10, at most 60; Return ends it early, K keeps it going to 120 s, which each ring holds), take the newest `seconds` from each
 ring, close them all. The live mic carries on throughout.
 
 **In turn.** The same phrase on screen for each mic: open it, wait for it to open (or fail, recorded and skipped),
@@ -117,9 +117,10 @@ place in the main window (not a sheet: a sheet can't be screenshotted, and the w
   frequency (amber under 8 kHz).
 - Waveforms on one shared time axis (placed by `offset`), all at one gain (the loudest row's peak fills its lane), so
   a quieter mic looks quieter; and every row's long-term spectrum overlaid on one log-frequency chart.
-- **Listen raw**: digits 1–9 play that row through the replay panel **as recorded**: no noise reduction, no boost, no
-  normalizing, because those would erase the level and floor differences being compared. N / B are disabled while a
-  row plays and the saved toggles are untouched. A digit carries the place over from the row playing, on the set's
+- **Listen**: digits 1–9, or a click on the row, its waveform or its spectrum line, play that row through the replay panel
+  **as recorded**: no noise reduction, no normalizing, because those would erase the level and floor differences being
+  compared. A quiet row is the exception: voice boost comes on by itself and says why (2027-01-02, Igor). N / B apply to
+  the open set only, and the saved toggles are untouched. A digit carries the place over from the row playing, on the set's
   timeline (seconds plus offset, since rows differ in rate and start); **⇥** goes back to the row played before, at the
   same place, for A/B. Space with nothing playing plays the last row (or row 1).
 - Reveal in Finder (⌘R). Sharing a set or a sample (`ShareLink`) is ad-ejj, a separate change; when it lands, sharing

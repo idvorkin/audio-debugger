@@ -1,25 +1,30 @@
 /// Story 021: what M is about to capture, chosen in the capture picker: which mics (a switch each), at once or in
-/// turn, and for how long. USB and built-in mics start on; Bluetooth and Continuity mics start off, each with the
-/// reason (`risk`), since opening one changes something outside the app. The mics and
-/// the seconds (per mode) chosen last time are remembered by the app and passed in.
+/// turn, and for how long. Private Mic, every USB mic and the built-in one always start on; the rest start off unless
+/// switched on last time, Bluetooth and Continuity with the reason (`risk`), since opening one changes something
+/// outside the app. Those extras and the seconds (per mode) are remembered by the app and passed in.
 public struct CapturePlan: Equatable, Sendable {
-    public static let secondsRange: ClosedRange<Double> = 2...15  // under the 20 s capture ring
+    public static let secondsRange: ClosedRange<Double> = 2...60  // under `TakeClock.limit`
 
     public let mics: [Mic]
     public private(set) var chosen: Set<String>
     public private(set) var mode: CaptureSet.Mode
     public private(set) var seconds: Double
 
-    /// `remembered`: the mics (UIDs) chosen last time; those still plugged in start on. None of them present (or no
-    /// memory): every mic that opens without side effects. `seconds`: the seconds chosen last time in this mode, else
+    /// `extras`: the mics (UIDs) switched on last time beyond those that always start on. `seconds`: the seconds chosen last time in this mode, else
     /// the mode's default; clamped to `secondsRange`.
-    public init(mics: [Mic], remembered: Set<String>?, mode: CaptureSet.Mode, seconds: Double? = nil) {
+    public init(mics: [Mic], extras: Set<String> = [], mode: CaptureSet.Mode, seconds: Double? = nil) {
         self.mics = mics
         self.mode = mode
         self.seconds = Self.clamp(seconds ?? Self.defaultSeconds(mode))
-        let present = (remembered ?? []).intersection(mics.map(\.uid))
-        chosen = present.isEmpty ? Set(mics.filter { Self.risk($0) == nil }.map(\.uid)) : present
+        chosen = Set(mics.filter { Self.startsOn($0) || extras.contains($0.uid) }.map(\.uid))
     }
+
+    public static func startsOn(_ mic: Mic) -> Bool {
+        mic.uid == Mic.privateUID || mic.kind == .usb || mic.kind == .builtIn
+    }
+
+    /// The chosen mics that don't start on by themselves, to remember for next time.
+    public var extras: [String] { selected.filter { !Self.startsOn($0) }.map(\.uid) }
 
     /// The chosen mics, in list order.
     public var selected: [Mic] { mics.filter { chosen.contains($0.uid) } }

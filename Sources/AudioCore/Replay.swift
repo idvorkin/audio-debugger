@@ -66,24 +66,39 @@ public struct MicReplay: Sendable {
 }
 
 /// The replay transport: where playback is in a clip, and whether it runs. The audio thread calls `advance` once
-/// per render; the UI calls the rest. Reaching the end pauses there; play from the end starts over.
+/// per render; the UI calls the rest. Reaching the end pauses there; play from the end starts over. `bounds` is the part
+/// being played (story 028): the whole clip, or the stretch zoomed into, which then has its own start and end.
 public struct Transport: Sendable, Equatable {
     public private(set) var length: Int
+    public private(set) var bounds: Range<Int>
     public private(set) var position = 0
     public private(set) var playing = false
 
-    public init(length: Int = 0) { self.length = length }
+    /// `start` outside the bounds is their start.
+    public init(length: Int = 0, bounds: Range<Int>? = nil, start: Int = 0) {
+        self.length = length
+        let bounds = (bounds ?? 0..<length).clamped(to: 0..<length)
+        self.bounds = bounds
+        position = bounds.contains(start) ? start : bounds.lowerBound
+    }
 
-    public var atEnd: Bool { position >= length }
+    public var atEnd: Bool { position >= bounds.upperBound }
+
+    /// Play only `range` of the clip; nil is the whole clip again. The place is kept, clamped.
+    public mutating func setBounds(_ range: Range<Int>?) {
+        bounds = (range ?? 0..<length).clamped(to: 0..<length)
+        seek(to: position)
+    }
 
     /// A new clip (a processing toggle swaps clips of the same length): keep the place, clamped.
     public mutating func load(length: Int) {
+        let whole = bounds == 0..<self.length
         self.length = length
-        position = min(position, length)
+        setBounds(whole ? nil : bounds)
     }
 
     public mutating func play() {
-        if atEnd { position = 0 }
+        if atEnd { position = bounds.lowerBound }
         playing = length > 0
     }
 
@@ -92,16 +107,18 @@ public struct Transport: Sendable, Equatable {
     public mutating func togglePlay() { if playing { pause() } else { play() } }
 
     public mutating func restart() {
-        position = 0
+        position = bounds.lowerBound
         playing = length > 0
     }
 
-    public mutating func seek(to sample: Int) { position = max(0, min(sample, length)) }
+    public mutating func seek(to sample: Int) {
+        position = max(bounds.lowerBound, min(sample, bounds.upperBound))
+    }
 
-    /// Claim the next `frames` samples to render; empty when paused. Stops at the end of the clip.
+    /// Claim the next `frames` samples to render; empty when paused. Stops at the end of the bounds.
     public mutating func advance(frames: Int) -> Range<Int> {
         guard playing else { return position..<position }
-        let end = min(position + frames, length)
+        let end = min(position + frames, bounds.upperBound)
         let range = position..<end
         position = end
         if atEnd { playing = false }

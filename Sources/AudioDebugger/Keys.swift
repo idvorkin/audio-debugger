@@ -28,10 +28,21 @@ extension AppModel {
             if key == .escape { showKeys = false }
             return true
         }
-        // Stories 017/018: Esc stops a capture set being taken.
-        if captureRun != nil && key == .escape {
-            stopCaptureSet()
-            return true
+        // Stories 017/018: Esc stops a capture set being taken; while it records, Return ends the take and K keeps it
+        // going past the planned seconds.
+        if let run = captureRun {
+            switch key {
+            case .escape:
+                stopCaptureSet()
+                return true
+            case .character("\r") where run.clock != nil:
+                endTake()
+                return true
+            case .character("k") where run.clock != nil, .character("K") where run.clock != nil:
+                keepTakeGoing()
+                return true
+            default: break
+            }
         }
         #if os(macOS)
         // Story 021: the capture picker takes the keys while it is up: 1–9 switch a mic, T at once / in turn,
@@ -48,6 +59,11 @@ extension AppModel {
             case .character("?"): showKeys = true
             default: break
             }
+            return true
+        }
+        // Story 028: Esc and Z zoom out first.
+        if zoom != nil, key == .escape || key == .character("z") || key == .character("Z") {
+            zoomOut()
             return true
         }
         // Story 019: a capture set open for comparison claims the digits (rows, not mics), ⇥, Space and Esc first.
@@ -92,8 +108,8 @@ extension AppModel {
             }
             switch c {
             case "a": restart()
-            case "n": processing.noiseReduction.toggle()
-            case "b": processing.voiceBoost.toggle()
+            case "n": setNoiseReduction(!heard.noiseReduction)
+            case "b": setVoiceBoost(!heard.voiceBoost)
             case "c": resetReadings()
             case "s": saveSample()
             case "h": openNoiseGuide()
@@ -108,7 +124,7 @@ extension AppModel {
         return true
     }
 
-    /// ⌘. (the iPad's Folio has no Esc): the key sheet first, then a capture set being taken, then the replay, then
+    /// ⌘. (the iPad's Folio has no Esc): the key sheet first, then a capture set being taken, then the zoom, the replay, and
     /// the capture set open for comparison.
     func cancel() {
         if showKeys {
@@ -117,6 +133,8 @@ extension AppModel {
             capturePlan = nil
         } else if captureRun != nil {
             stopCaptureSet()
+        } else if zoom != nil {
+            zoomOut()
         } else if replayOpen {
             closeReplay()
         } else {

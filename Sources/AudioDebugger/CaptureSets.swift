@@ -8,6 +8,8 @@ struct CaptureRun: Equatable {
     var status: String
     /// In turn, while a mic is listening: the phrase to say.
     var phrase: String?
+    /// While a take is recording: how long it runs, which Return (stop) and K (keep going) change.
+    var clock: TakeClock?
 }
 
 /// Stories 017 (M, every mic at once) and 018 (⇧M, each in turn): record the mics into one capture set,
@@ -31,12 +33,12 @@ extension AppModel {
         openCapturePicker(mode)
     }
 
-    /// The picker alone (story 021): nothing opens until Return. It starts on the mics and, per mode, the seconds
-    /// chosen last time.
+    /// The picker alone (story 021): nothing opens until Return. It starts on Private Mic, the USB mics
+    /// and the built-in one, plus any others switched on last time, and each mode's last seconds.
     func openCapturePicker(_ mode: CaptureSet.Mode) {
-        let remembered = (UserDefaults.standard.array(forKey: Self.captureMicsKey) as? [String]).map(Set.init)
+        let extras = UserDefaults.standard.array(forKey: Self.captureExtrasKey) as? [String] ?? []
         let seconds = UserDefaults.standard.object(forKey: Self.captureSecondsKey(mode)) as? Double
-        capturePlan = CapturePlan(mics: mics, remembered: remembered, mode: mode, seconds: seconds)
+        capturePlan = CapturePlan(mics: mics, extras: Set(extras), mode: mode, seconds: seconds)
         SessionLog.shared.event("capture_picker", ["mode": mode.rawValue])
     }
 
@@ -44,13 +46,13 @@ extension AppModel {
     func startCapturePlan() {
         guard let plan = capturePlan else { return }
         guard !plan.selected.isEmpty else { return }
-        UserDefaults.standard.set(Array(plan.chosen), forKey: Self.captureMicsKey)
+        UserDefaults.standard.set(plan.extras, forKey: Self.captureExtrasKey)
         UserDefaults.standard.set(plan.seconds, forKey: Self.captureSecondsKey(plan.mode))
         capturePlan = nil
         startCapture(plan.mode, plan.selected, seconds: plan.seconds)
     }
 
-    static let captureMicsKey = "captureMics"
+    static let captureExtrasKey = "captureExtraMics"
     static func captureSecondsKey(_ mode: CaptureSet.Mode) -> String { "captureSeconds.\(mode.rawValue)" }
 
     private func startCapture(_ mode: CaptureSet.Mode, _ chosen: [Mic], seconds secs: Double) {
@@ -76,6 +78,9 @@ extension AppModel {
                 captureRun = nil
                 return
             }
+            // What was recorded, not what was planned: the take may have been stopped early or kept going.
+            let longest = takes.map { Double($0.samples.count) / $0.rate }.max() ?? secs
+            set.seconds = (longest * 10).rounded() / 10
             let offsets =
                 mode == .together
                 ? CaptureSet.offsets(
@@ -106,9 +111,36 @@ extension AppModel {
         captureTask?.cancel()
     }
 
+    /// Return while a take records: end it now and keep it.
+    func endTake() { captureRun?.clock?.stop() }
+
+    /// K while a take records: don't stop at the planned seconds.
+    func keepTakeGoing() { captureRun?.clock?.keepGoing() }
+
+    /// Lets the open mics record until the take's clock is done, showing it; the seconds recorded, or nil on Esc.
+    private func runClock(_ mode: CaptureSet.Mode, _ label: String, phrase: String? = nil, seconds: Double) async
+        -> Double?
+    {
+        let started = ContinuousClock.now
+        captureRun = CaptureRun(mode: mode, status: label, phrase: phrase, clock: TakeClock(planned: seconds))
+        while let clock = captureRun?.clock {
+            let elapsed = (ContinuousClock.now - started) / .seconds(1)
+            if clock.isDone(at: elapsed) {
+                captureRun?.clock = nil
+                SessionLog.shared.event(
+                    "capture_take", ["seconds": elapsed, "stopped": clock.stopped, "kept_going": clock.keepsGoing])
+                return min(elapsed, clock.target)
+            }
+            let status = "\(label): \(clock.status(at: elapsed))"
+            if captureRun?.status != status { captureRun?.status = status }
+            do { try await Task.sleep(for: .milliseconds(100)) } catch { return nil }
+        }
+        return nil
+    }
+
     private func recordTogether(_ mics: [Mic], seconds: Double) async -> [Take] {
         captureRun = CaptureRun(mode: .together, status: "Opening \(mics.count) mic\(mics.count == 1 ? "" : "s")")
-        let captures = mics.map { _ in Capture() }
+        let captures = mics.map { _ in Capture(seconds: Int(TakeClock.limit)) }
         // Every open starts now, each on its own capture's queue; the take starts once they have all opened or
         // failed, so every stream covers the same span (a Bluetooth mic can take seconds).
         let opens = zip(captures, mics).map { capture, mic in Task { await Self.open(capture, mic) } }
@@ -122,16 +154,13 @@ extension AppModel {
         guard results.contains(where: { (try? $0.0.get()) != nil }) else {
             return zip(mics, results).map { Take(mic: $0, openMs: $1.1, error: Self.reason($1.0)) }
         }
-        for left in stride(from: Int(seconds.rounded(.up)), to: 0, by: -1) {
-            captureRun = CaptureRun(mode: .together, status: "Recording every mic: \(left) s")
-            do { try await Task.sleep(for: .seconds(1)) } catch { return [] }
-        }
+        guard let recorded = await runClock(.together, "Recording every mic", seconds: seconds) else { return [] }
         return zip(zip(mics, captures), results).map { pair, opened in
             let (mic, capture) = pair
             guard case .success = opened.0 else {
                 return Take(mic: mic, openMs: opened.1, error: Self.reason(opened.0))
             }
-            let t = capture.take(seconds: seconds)
+            let t = capture.take(seconds: recorded)
             return Take(mic: mic, openMs: opened.1, samples: t.samples, rate: t.rate, end: t.end)
         }
     }
@@ -141,7 +170,7 @@ extension AppModel {
         for (i, mic) in mics.enumerated() {
             let turn = "\(mic.name), \(i + 1) of \(mics.count)"
             captureRun = CaptureRun(mode: .inTurn, status: "Opening \(turn)")
-            let capture = Capture()
+            let capture = Capture(seconds: Int(TakeClock.limit))
             let (result, ms) = await Self.open(capture, mic)
             Log.mic.info("capture set in turn: \(turn, privacy: .public) opened in \(ms) ms")
             guard case .success = result else {
@@ -149,17 +178,10 @@ extension AppModel {
                 takes.append(Take(mic: mic, openMs: ms, error: Self.reason(result)))
                 continue
             }
-            var stopped = false
-            for left in stride(from: Int(seconds.rounded(.up)), to: 0, by: -1) {
-                captureRun = CaptureRun(mode: .inTurn, status: "\(turn): \(left) s", phrase: CaptureSet.phrase)
-                do { try await Task.sleep(for: .seconds(1)) } catch {
-                    stopped = true
-                    break
-                }
-            }
+            let recorded = await runClock(.inTurn, turn, phrase: CaptureSet.phrase, seconds: seconds)
             capture.stop()
-            if stopped { break }
-            let t = capture.take(seconds: seconds)
+            guard let recorded else { break }
+            let t = capture.take(seconds: recorded)
             takes.append(Take(mic: mic, openMs: ms, samples: t.samples, rate: t.rate, end: t.end))
         }
         return takes

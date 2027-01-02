@@ -13,6 +13,17 @@ let amber = Color(red: 0.82, green: 0.6, blue: 0.13)
 let red = Color(red: 0.97, green: 0.32, blue: 0.29)
 let purple = Color(red: 0.64, green: 0.44, blue: 0.97)
 
+/// A capture set's rows, each in its own colour everywhere: table, waveforms, spectrum, replay (story 019).
+private let rowColors: [Color] = [
+    Color(red: 0.36, green: 0.62, blue: 0.95), Color(red: 0.95, green: 0.55, blue: 0.25),
+    Color(red: 0.45, green: 0.8, blue: 0.45), Color(red: 0.85, green: 0.45, blue: 0.85),
+    Color(red: 0.9, green: 0.8, blue: 0.3), Color(red: 0.4, green: 0.85, blue: 0.85),
+    Color(red: 0.9, green: 0.25, blue: 0.3), Color(red: 0.55, green: 0.35, blue: 0.95),
+    Color(red: 0.62, green: 0.45, blue: 0.32),
+]
+
+func rowColor(_ i: Int) -> Color { rowColors[i % rowColors.count] }
+
 /// The Mac names each control's key on it; a touch screen has none to name.
 #if os(macOS)
 let hasKeys = true
@@ -183,6 +194,40 @@ extension AppModel {
         SessionLog.shared.event("reveal", ["what": shareItems.what])
     }
     #endif
+}
+
+/// The stretch being dragged out, shaded, on a waveform showing `window`.
+func drawSelection(_ selecting: TimeWindow?, in window: TimeWindow, _ ctx: GraphicsContext, _ size: CGSize) {
+    guard let s = selecting else { return }
+    let x0 = CGFloat(window.fraction(of: s.start)) * size.width
+    let x1 = CGFloat(window.fraction(of: s.end)) * size.width
+    ctx.fill(
+        Path(CGRect(x: x0, y: 0, width: x1 - x0, height: size.height)), with: .color(.white.opacity(0.2)))
+}
+
+extension AppModel {
+    /// Story 028, on a waveform `width` wide showing `window`: a press that moves less than 5 points is a click at
+    /// that time; a longer one selects the stretch it crossed (shaded meanwhile). Each gets the point it began at.
+    func timeDrag(
+        width: CGFloat, in window: TimeWindow, click: @escaping (Double, CGPoint) -> Void,
+        select: @escaping (TimeWindow, CGPoint) -> Void
+    ) -> some Gesture {
+        let width = max(1, width)
+        func dragged(_ g: DragGesture.Value) -> TimeWindow? {
+            guard abs(g.translation.width) >= 5 else { return nil }
+            return window.selection(from: g.startLocation.x / width, to: g.location.x / width)
+        }
+        return DragGesture(minimumDistance: 0)
+            .onChanged { self.selecting = dragged($0) }
+            .onEnded { g in
+                self.selecting = nil
+                if let w = dragged(g) {
+                    select(w, g.startLocation)
+                } else {
+                    click(window.time(at: g.startLocation.x / width), g.startLocation)
+                }
+            }
+    }
 }
 
 struct Plot<Content: View>: View {
@@ -360,15 +405,23 @@ struct ReplayPanel: View {
         VStack(spacing: 6) {
             HStack {
                 Text("Replay").font(.headline)
-                Text(
-                    model.rawReplay
-                        ? "capture set row, as recorded (no processing)"
-                        : model.processing.label.isEmpty ? "raw (normalized)" : model.processing.label
-                ).foregroundStyle(.secondary)
+                if let n = model.playingRow, let row = model.replayRow {
+                    Text("\(n + 1)  \(row.stream.name)").font(.headline).foregroundStyle(rowColor(n)).lineLimit(1)
+                }
+                Text(processingText).foregroundStyle(.secondary)
+                if let reason = model.boostReason {
+                    Text("Voice boost came on by itself: \(reason)  (B: as recorded)").foregroundStyle(amber).lineLimit(
+                        1)
+                }
                 if model.processingBusy {
                     ProgressView().controlSize(.small); Text("processing…").foregroundStyle(.secondary)
                 }
                 Spacer()
+                if let zoom = model.zoom {
+                    Button(keyed(String(format: "Zoom out of %.1f–%.1f s", zoom.start, zoom.end), "Z")) {
+                        model.zoomOut()
+                    }
+                }
                 Text(String(format: "%5.1fs / %.1fs", model.seconds(model.position), model.seconds(model.replayLength)))
                     .font(.system(.body, design: .monospaced))
             }
@@ -383,17 +436,29 @@ struct ReplayPanel: View {
                         path.move(to: CGPoint(x: x, y: mid - CGFloat(c.high) * mid))
                         path.addLine(to: CGPoint(x: x, y: mid - CGFloat(c.low) * mid + 0.5))
                     }
-                    ctx.stroke(path, with: .color(purple), lineWidth: max(1, size.width / CGFloat(cols.count)))
-                    let px =
-                        model.replayLength > 0 ? CGFloat(model.position) / CGFloat(model.replayLength) * size.width : 0
+                    ctx.stroke(
+                        path, with: .color(model.playingRow.map(rowColor) ?? purple),
+                        lineWidth: max(1, size.width / CGFloat(cols.count)))
+                    drawSelection(model.selecting, in: model.replayWindow, ctx, size)
+                    let b = model.replayBounds
+                    let px = CGFloat(model.position - b.lowerBound) / CGFloat(max(1, b.count)) * size.width
                     ctx.fill(Path(CGRect(x: px - 1, y: 0, width: 2, height: size.height)), with: .color(.white))
                 }
                 .contentShape(Rectangle())
+                #if os(macOS)
+                // Story 028: a click seeks; a drag zooms into that stretch and plays it.
+                .gesture(
+                    model.timeDrag(
+                        width: geo.size.width, in: model.replayWindow, click: { t, _ in model.seek(toTime: t) },
+                        select: { w, _ in model.zoomReplay(to: w) })
+                )
+                #else
                 .gesture(
                     DragGesture(minimumDistance: 0).onChanged { g in
                         let f = max(0, min(1, g.location.x / max(1, geo.size.width)))
                         model.seek(to: Int(f * CGFloat(model.replayLength)))
                     })
+                #endif
             }
             .background(panel, in: .rect(cornerRadius: 6))
             ViewThatFits(in: .horizontal) {
@@ -412,13 +477,21 @@ struct ReplayPanel: View {
         .background(Color.white.opacity(0.04), in: .rect(cornerRadius: 8))
     }
 
+    private var processingText: String {
+        let label = model.heard.label
+        guard label.isEmpty else { return label }
+        return model.rowReplay ? "as recorded" : "raw (normalized)"
+    }
+
     @ViewBuilder private var transport: some View {
         Button(model.playing ? keyed("⏸ Pause", "␣") : keyed("▶ Play", "␣")) { model.togglePlay() }
             .frame(minWidth: 80)
         Button(keyed("↺ Replay", "A")) { model.restart() }
         Slider(
             value: Binding(get: { Double(model.position) }, set: { model.seek(to: Int($0)) }),
-            in: 0...Double(max(1, model.replayLength))
+            in: Double(
+                model.replayBounds.lowerBound)...Double(
+                    max(model.replayBounds.lowerBound + 1, model.replayBounds.upperBound))
         )
         .frame(minWidth: 120)
     }
@@ -426,16 +499,14 @@ struct ReplayPanel: View {
     @ViewBuilder private var toggles: some View {
         Toggle(
             keyed("Noise reduction", "N"),
-            isOn: Binding(get: { model.processing.noiseReduction }, set: { model.processing.noiseReduction = $0 })
+            isOn: Binding(get: { model.heard.noiseReduction }, set: { model.setNoiseReduction($0) })
         )
         .fixedSize()
-        .disabled(model.rawReplay)  // a capture set row plays as recorded (story 019)
         Toggle(
             keyed("Voice boost", "B"),
-            isOn: Binding(get: { model.processing.voiceBoost }, set: { model.processing.voiceBoost = $0 })
+            isOn: Binding(get: { model.heard.voiceBoost }, set: { model.setVoiceBoost($0) })
         )
         .fixedSize()
-        .disabled(model.rawReplay)
     }
 
     private var close: some View {

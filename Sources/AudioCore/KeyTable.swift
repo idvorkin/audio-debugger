@@ -5,7 +5,7 @@ import BugKit
 /// stories' "Keys at a glance", so the three never drift.
 public enum KeyTable {
     public static let all = KeyHelpTable(entries: [
-        KeyHelpEntry("1–9", "Switch to that mic; in a capture set, play that row raw"),
+        KeyHelpEntry("1–9", "Switch to that mic; in a capture set, play that row (so does a click on it)"),
         KeyHelpEntry(
             "Space", "Play / pause the replay; with none open, replay the last 20 s", [.init("space", "Play / Pause")]),
         KeyHelpEntry(
@@ -19,7 +19,7 @@ public enum KeyTable {
                 .init("right", "Forward 5 s", shift: true),
             ]),
         KeyHelpEntry(
-            "N / B", "Noise reduction / voice boost on and off",
+            "N / B", "Noise reduction / voice boost on and off (for an open capture set, its own)",
             [.init("n", "Noise Reduction On/Off"), .init("b", "Voice Boost On/Off")]),
         KeyHelpEntry(
             "C", "Reset held peaks, clip count and the noise readout", [.init("c", "Reset Peaks and Noise Readout")]),
@@ -28,7 +28,9 @@ public enum KeyTable {
         KeyHelpEntry(
             "M / ⇧M",
             "Mac: pick mics to capture into one set, at once / in turn; in the picker 1–9 switch a mic, T at once or in "
-                + "turn, ← / → seconds, Return starts (Esc stops)"),
+                + "turn, ← / → seconds, Return starts; while recording, Return stops and saves, K keeps going, Esc cancels"
+        ),
+        KeyHelpEntry("Z", "Mac: zoom back out (drag across a waveform to zoom in and hear that stretch)"),
         KeyHelpEntry("O", "Mac: replay on the next output (system default, then each speaker or headphone)"),
         KeyHelpEntry("⇥", "Capture set: back to the row played before, at the same place (A/B)"),
         KeyHelpEntry("⌘O / ⌘R", "Mac: open a capture set / reveal the open set, else the last sample, in Finder"),
@@ -38,7 +40,7 @@ public enum KeyTable {
         KeyHelpEntry(
             "H", "Open the noise explainer (what floor, speech and separation mean)", [.init("h", "Noise Explainer")]),
         KeyHelpEntry("?", "Show every key", [.init("?", "Show Every Key")]),
-        KeyHelpEntry("Esc or ⌘.", "Close the key sheet, else the replay, else the capture set"),
+        KeyHelpEntry("Esc or ⌘.", "Close the key sheet, else zoom out, else close the replay, else the capture set"),
         KeyHelpEntry("⌘I", "Report a bug"),
         KeyHelpEntry("⇧⌘N", "What's new"),
     ])

@@ -13,7 +13,7 @@ let scopeSize = 4096
 /// come up (1.8 s for a car's hands-free mic, a hang on the phone: ad-pdv). Requests run in order, so the last wins.
 final class Capture: @unchecked Sendable {
     private struct Buffers {
-        var replay = MicReplay(seconds: replaySeconds)
+        var replay: MicReplay
         var scope = RingBuffer(capacity: scopeSize)
         var clips = 0
         /// False once stopped, so a buffer still in flight on the capture queue is dropped.
@@ -67,7 +67,7 @@ final class Capture: @unchecked Sendable {
     private var source: MicSource?  // on `queue` only
     /// The open source's number, on `queue` only: a failure from a source since closed is dropped.
     private var current = 0
-    private let buffers = OSAllocatedUnfairLock(initialState: Buffers())
+    private let buffers: OSAllocatedUnfairLock<Buffers>
 
     /// When the newest buffer came in and from which source: the one timestamp a buffer gets (ad-qmj).
     private struct Arrival {
@@ -93,8 +93,10 @@ final class Capture: @unchecked Sendable {
     /// Called on the main queue when the source fails at runtime (the device went away, an interruption ended).
     var onFailure: (() -> Void)?
 
-    init(monitorSignal: Bool = false) {
+    /// `seconds`: how much the ring holds (a capture set's take can run longer than the live replay).
+    init(monitorSignal: Bool = false, seconds: Int = replaySeconds) {
         self.monitorSignal = monitorSignal
+        buffers = OSAllocatedUnfairLock(initialState: Buffers(replay: MicReplay(seconds: seconds)))
     }
 
     /// Closes the open mic and opens `mic`; `done` gets the mic's rate, or why it would not open, on the main queue.
@@ -186,7 +188,7 @@ final class Capture: @unchecked Sendable {
         }
     }
 
-    /// Stories 017/018: the newest `seconds` (up to the ring's 20 s), their rate, and when the newest buffer came in.
+    /// Stories 017/018: the newest `seconds` (up to what the ring holds), their rate, and when the newest buffer came in.
     func take(seconds: Double) -> (samples: [Float], rate: Double, end: TimeInterval) {
         buffers.withLock { ($0.replay.last(seconds: seconds), $0.replay.rate, $0.newest) }
     }

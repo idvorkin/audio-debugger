@@ -30,15 +30,16 @@ A native macOS app for finding out how a microphone actually sounds: see the sig
   separation, peak and clipped samples, under `~/Library/Application Support/AudioDebugger/samples/`.
 - **Share (⇧⌘S) and Reveal (⌘R, Mac)**: the last sample (or the open capture set) through the system share sheet:
   AirDrop, Messages, Mail, Files. Only when you ask; the app never sends anything on its own.
-- **Capture mics (M, Mac)**: a picker with a switch per mic (Bluetooth and iPhone mics start off, since opening one
-  puts AirPods in call mode or wakes the phone), at once or in turn, and the seconds. Return records one capture set
-  under `captures/`: a raw WAV and a sidecar with a 0–100 score per mic, and `manifest.json` that lines the streams
-  up. In turn (T, or ⇧M) records each mic after the other with a phrase to say. Esc stops.
+- **Capture mics (M, Mac)**: a picker with a switch per mic (Private Mic, USB and built-in start on; Bluetooth and
+  iPhone mics start off, since opening one puts AirPods in call mode or wakes the phone), at once or in turn, and the
+  seconds. Return records, until the seconds are up or you stop it (K keeps going), one capture set under
+  `captures/`: a raw WAV and a sidecar with a 0–100 score per mic, and `manifest.json` that lines the streams up. In turn (T, or ⇧M) records each mic after the other with a phrase to say. Esc stops.
 
 ![Capture picker: a switch per mic, at once or in turn, seconds](docs/picker.png)
 - **Compare a capture set (Mac)**: the set just taken opens by itself, or any earlier one with ⌘O. Mics are ranked best
-  to worst with the numbers behind the score, their waveforms lined up in time and their spectra overlaid; 1–9 play a
-  mic as recorded, and ⇥ flips back to the one before at the same place.
+  to worst with the numbers behind the score, their waveforms lined up in time and their spectra overlaid; 1–9 or a
+  click play a mic (as recorded, a quiet one boosted; N and B change that), ⇥ flips back to the one before at the same
+  place, and a drag across a waveform zooms into that stretch and plays it (Z zooms out).
 
 ![Capture set viewer: mics ranked by score, aligned waveforms, overlaid spectra](docs/compare.png)
 - **Recent Wispr Flow dictations (W or ⇧⌘O, Mac)**: the last 9 that still have their audio, in the same viewer, newest

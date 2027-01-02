@@ -51,8 +51,27 @@ public struct Comparison: Sendable {
 
         public var seconds: Double { rate > 0 ? Double(samples.count) / rate : 0 }
         public var offset: Double { stream.offset ?? 0 }
+
+        /// What a waveform lane draws: the part of the row inside `window` (nil: all of it), its place on the timeline,
+        /// and its envelope; nil when the row has nothing there.
+        public func lane(in window: TimeWindow?) -> Lane? {
+            guard let window else {
+                return samples.isEmpty
+                    ? nil : Lane(window: TimeWindow(start: offset, end: offset + seconds), envelope: envelope)
+            }
+            guard let r = window.samples(offset: offset, rate: rate, count: samples.count) else { return nil }
+            return Lane(
+                window: TimeWindow(
+                    start: offset + Double(r.lowerBound) / rate, end: offset + Double(r.upperBound) / rate),
+                envelope: AudioCore.envelope(Array(samples[r]), buckets: 600))
+        }
         /// The highest frequency the rate can carry; under 8 kHz a voice loses its consonants (story 015's mark).
         public var nyquist: Double? { stream.rate.map { $0 / 2 } }
+    }
+
+    public struct Lane: Sendable {
+        public let window: TimeWindow
+        public let envelope: [(min: Float, max: Float)]
     }
 
     public struct SpectrumPoint: Sendable, Equatable {
@@ -119,6 +138,17 @@ public struct Comparison: Sendable {
     /// its own rate and start), clamped to `to`'s length.
     public static func position(_ seconds: Double, from: Row, to: Row) -> Double {
         min(max(0, seconds + from.offset - to.offset), to.seconds)
+    }
+
+    /// The row whose spectrum line is nearest a click at (`hz`, `db`), within `reach` dB; nil when none is that near.
+    public func row(nearHz hz: Float, db: Float, reach: Float = 10) -> Int? {
+        let gaps = rows.enumerated().compactMap { i, row -> (row: Int, gap: Float)? in
+            guard let last = row.spectrum.last, hz <= last.hz,
+                let p = row.spectrum.min(by: { abs(log(hz / $0.hz)) < abs(log(hz / $1.hz)) })
+            else { return nil }
+            return (i, abs(p.db - db))
+        }
+        return gaps.min { $0.gap < $1.gap }.flatMap { $0.gap <= reach ? $0.row : nil }
     }
 
     /// Power-averaged Hann spectra of 4096-sample frames, reduced to `points` log-spaced bands (each the band's mean

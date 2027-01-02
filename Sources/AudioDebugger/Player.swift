@@ -39,8 +39,9 @@ final class Player {
 
     var transport: Transport { state.withLock { $0.transport } }
 
-    /// Swap in a clip. `keepPlace` keeps position and play state (a processing toggle); otherwise start from the top.
-    func load(_ clip: [Float], sampleRate: Double, keepPlace: Bool) throws {
+    /// Swap in a clip. `keepPlace` keeps position, bounds and play state (a processing toggle); otherwise start at
+    /// `start`, within `bounds` (nil: the whole clip).
+    func load(_ clip: [Float], sampleRate: Double, keepPlace: Bool, bounds: Range<Int>? = nil, start: Int = 0) throws {
         var old: [Float] = []
         state.withLock { s in
             old = s.clip
@@ -48,7 +49,7 @@ final class Player {
             if keepPlace {
                 s.transport.load(length: clip.count)
             } else {
-                s.transport = Transport(length: clip.count)
+                s.transport = Transport(length: clip.count, bounds: bounds, start: start)
             }
         }
         old = []  // released here, outside the lock
@@ -69,6 +70,7 @@ final class Player {
         resume()
         state.withLock { $0.transport.restart() }
     }
+    func setBounds(_ range: Range<Int>?) { state.withLock { $0.transport.setBounds(range) } }
     func seek(to sample: Int) { state.withLock { $0.transport.seek(to: sample) } }
 
     func close() {

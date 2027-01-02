@@ -72,9 +72,19 @@ final class AppModel {
         didSet {
             UserDefaults.standard.set(processing.noiseReduction, forKey: Key.noiseReduction)
             UserDefaults.standard.set(processing.voiceBoost, forKey: Key.voiceBoost)
-            if oldValue != processing { applyProcessing(keepPlace: true) }
+            if oldValue != processing { applyProcessing() }
         }
     }
+    /// Story 019: how the open capture set's rows are heard; apart from `processing`, which is the live replay's.
+    var listening = RowListening() {
+        didSet { if oldValue != listening { applyProcessing() } }
+    }
+    /// Story 028: the stretch of time zoomed into and played, on the set's timeline (or from a live replay's start);
+    /// nil is all of it. `selecting` is the one being dragged.
+    private(set) var zoom: TimeWindow?
+    var selecting: TimeWindow?
+    /// The open set's waveform lanes, by row, as zoomed.
+    private(set) var lanes: [Comparison.Lane?] = []
     var replaySampleRate: Double { clipRate }
 
     // Bug reports and What's new (BugKit; BugReport.swift)
@@ -101,11 +111,19 @@ final class AppModel {
     /// The capture picker (M), while it is up: which mics, at once or in turn, how long.
     var capturePlan: CapturePlan?
     /// Story 019 (Mac): the capture set open for comparison, its folder name, the row playing and the one before.
-    var comparison: Comparison?
+    var comparison: Comparison? {
+        didSet {
+            selecting = nil
+            refreshLanes()
+        }
+    }
     var comparisonName: String?
     /// Where the open set was loaded from (⌘O can open one outside `captures/`), for Reveal.
     var comparisonFolder: URL?
-    var playingRow: Int?
+    var playingRow: Int? {
+        // The zoom is a live replay's or a row's.
+        didSet { if (oldValue == nil) != (playingRow == nil) { refreshLanes() } }
+    }
     var previousRow: Int?
     var comparisonError: String?
 
@@ -116,6 +134,8 @@ final class AppModel {
     private var gram = Spectrogram(width: 300, height: 256)
     private var floor = NoiseFloor()
     private var rawClip: [Float] = []
+    /// The clip in the player: `rawClip`, processed or not.
+    private var heardClip: [Float] = []
     private var clipRate: Double = 48_000
     private var processed: [Processing: [Float]] = [:]
     private var timer: Timer?
@@ -124,8 +144,6 @@ final class AppModel {
     /// `micControl`'s one pending retry.
     private var pendingRetry: DispatchWorkItem?
     private var processGeneration = 0
-    /// Playing a capture set's stream: as recorded, never processed or normalized (`playRaw`).
-    private(set) var rawReplay = false
 
     init() {
         // BugKit's crash capture, first: a signal or uncaught exception writes a file in `<root>/crashes/`,
@@ -423,8 +441,8 @@ final class AppModel {
         processed = [:]
         replayLength = clip.count
         replayOpen = true
-        rawReplay = false
         playingRow = nil
+        setZoom(nil)
         SessionLog.shared.event(
             "replay",
             [
@@ -439,17 +457,51 @@ final class AppModel {
         let plain = normalizePeak(clip)
         processed[Processing(noiseReduction: false, voiceBoost: false)] = plain
         load(plain, keepPlace: false)
-        applyProcessing(keepPlace: true)
+        applyProcessing()
     }
 
-    /// Put the clip for the current toggles into the player, computing it off the main thread the first time.
-    private func applyProcessing(keepPlace: Bool) {
-        guard replayOpen, !rawReplay else { return }
-        let want = processing
+    /// The row being heard, or that Space would play; nil in a live replay, even beside an open set.
+    var replayRow: Comparison.Row? {
+        guard let c = comparison, let n = playingRow, c.rows.indices.contains(n) else { return nil }
+        return c.rows[n]
+    }
+
+    /// N, B and the panel's switches set `listening` rather than `processing`: a set is open and no live replay is.
+    var rowReplay: Bool { comparison != nil && (playingRow != nil || !replayOpen) }
+
+    /// What the replay plays now: the toggles, or for a capture set's row `listening`.
+    var heard: Processing {
+        guard rowReplay else { return processing }
+        return Processing(
+            noiseReduction: listening.noiseReduction,
+            voiceBoost: listening.boosts(replayRow?.reading, automatic: boostsQuietRows))
+    }
+
+    /// Why voice boost came on by itself for this row, for the screen.
+    var boostReason: String? {
+        rowReplay ? listening.reason(replayRow?.reading, automatic: boostsQuietRows) : nil
+    }
+
+    private var boostsQuietRows: Bool { comparison?.kind == .captureSet }
+
+    func setNoiseReduction(_ on: Bool) {
+        if rowReplay { listening.noiseReduction = on } else { processing.noiseReduction = on }
+    }
+
+    func setVoiceBoost(_ on: Bool) {
+        if rowReplay { listening.voiceBoost = on } else { processing.voiceBoost = on }
+    }
+
+    /// Put the clip for the current toggles into the player, keeping the place, computing it off the main thread the
+    /// first time. A capture set's row is never normalized, so the mics' levels stay comparable without the boost.
+    private func applyProcessing() {
+        guard replayOpen else { return }
+        let want = heard
         if let ready = processed[want] {
-            load(ready, keepPlace: keepPlace)
+            load(ready, keepPlace: true)
             return
         }
+        let normalizes = !rowReplay
         processGeneration += 1
         let generation = processGeneration
         let raw = rawClip, rate = Float(clipRate)
@@ -458,7 +510,11 @@ final class AppModel {
             let started = Date()
             var y = raw
             if want.noiseReduction { y = denoise(y) }
-            y = want.voiceBoost ? voiceBoost(y, sampleRate: rate) : normalizePeak(y)
+            if want.voiceBoost {
+                y = voiceBoost(y, sampleRate: rate)
+            } else if normalizes {
+                y = normalizePeak(y)
+            }
             let ms = Date().timeIntervalSince(started) * 1000
             let out = y
             await MainActor.run { [weak self] in
@@ -474,16 +530,18 @@ final class AppModel {
                 Log.replay.info(
                     "processed \(want.label.isEmpty ? "normalized" : want.label, privacy: .public) in \(ms, format: .fixed(precision: 0), privacy: .public) ms: rms \(decibels(rms(out[...])), format: .fixed(precision: 1), privacy: .public) dB, peak \(decibels(peak(out[...])), format: .fixed(precision: 1), privacy: .public) dB"
                 )
-                if self.processing == want { self.load(out, keepPlace: keepPlace) }
+                if self.heard == want { self.load(out, keepPlace: true) }
             }
         }
     }
 
-    private func load(_ clip: [Float], keepPlace: Bool) {
+    private func load(_ clip: [Float], keepPlace: Bool, start: Int = 0) {
         do {
-            try player.load(clip, sampleRate: clipRate, keepPlace: keepPlace)
+            try player.load(
+                clip, sampleRate: clipRate, keepPlace: keepPlace, bounds: replayBounds, start: start)
             if !keepPlace { player.play() }
-            envelope = AudioCore.envelope(clip, buckets: 1200).map { EnvelopeColumn(low: $0.min, high: $0.max) }
+            heardClip = clip
+            refreshEnvelope()
         } catch {
             Log.replay.error("playback failed: \(String(describing: error), privacy: .public)")
         }
@@ -527,25 +585,87 @@ final class AppModel {
         replayOpen = false
         processGeneration += 1
         processingBusy = false
+        setZoom(nil)
+        selecting = nil
         SessionLog.shared.event("replay_closed")
         Log.replay.info("replay closed")
     }
 
     func seconds(_ samples: Int) -> Double { Double(samples) / clipRate }
 
-    /// Story 019: play `clip` from `at` seconds as recorded, with no noise reduction, boost or normalizing, so the
-    /// level and floor differences between mics stay audible. The replay toggles are left as they are.
-    func playRaw(_ clip: [Float], rate: Double, at start: Double) {
-        guard !clip.isEmpty else { return }
+    // MARK: Zoom (story 028)
+
+    /// Where the replay clip starts on the timeline `zoom` is on.
+    private var replayOffset: Double { replayRow?.offset ?? 0 }
+
+    /// The samples of the clip on screen and played: all of them, or the zoomed stretch.
+    var replayBounds: Range<Int> {
+        zoom?.samples(offset: replayOffset, rate: clipRate, count: replayLength) ?? 0..<replayLength
+    }
+
+    /// What the replay's waveform shows, on that timeline.
+    var replayWindow: TimeWindow {
+        let b = replayBounds
+        return TimeWindow(start: replayOffset + seconds(b.lowerBound), end: replayOffset + seconds(b.upperBound))
+    }
+
+    /// Changes the zoom alone; the callers bound the player.
+    func setZoom(_ window: TimeWindow?) {
+        guard zoom != window else { return }
+        zoom = window
+        refreshLanes()
+        SessionLog.shared.event("zoom", ["from": window?.start as Any, "to": window?.end as Any])
+    }
+
+    /// Zoom the open replay into `window` and play that stretch from its start.
+    func zoomReplay(to window: TimeWindow) {
+        guard replayOpen, window.samples(offset: replayOffset, rate: clipRate, count: replayLength) != nil else {
+            return
+        }
+        setZoom(window)
+        player.setBounds(replayBounds)
+        restart()
+        refreshEnvelope()
+    }
+
+    /// Z or Esc: the whole recording again; playback carries on from where it is.
+    func zoomOut() {
+        guard zoom != nil else { return }
+        setZoom(nil)
+        player.setBounds(nil)
+        refreshEnvelope()
+    }
+
+    /// A plain click at `time` on the timeline.
+    func seek(toTime time: Double) { seek(to: Int((time - replayOffset) * clipRate)) }
+
+    private func refreshEnvelope() {
+        let b = replayBounds.clamped(to: 0..<heardClip.count)
+        envelope = AudioCore.envelope(Array(heardClip[b]), buckets: 1200).map {
+            EnvelopeColumn(low: $0.min, high: $0.max)
+        }
+    }
+
+    private func refreshLanes() {
+        lanes = comparison?.rows.map { $0.lane(in: rowReplay ? zoom : nil) } ?? []
+    }
+
+    /// Story 019: play row `n` from `start` seconds into it (nil: the start of the zoomed stretch, else of the row),
+    /// heard as `listening` says. It starts as recorded; a boosted or cleaned clip swaps in, keeping the place.
+    func play(row n: Int, at start: Double?) {
+        guard let c = comparison, c.rows.indices.contains(n), !c.rows[n].samples.isEmpty else { return }
+        let clip = c.rows[n].samples, rate = c.rows[n].rate
+        playingRow = n
         processGeneration += 1
         processingBusy = false
         rawClip = clip
         clipRate = rate
-        processed = [:]
+        processed = [Processing(noiseReduction: false, voiceBoost: false): clip]
         replayLength = clip.count
         replayOpen = true
-        rawReplay = true
-        load(clip, keepPlace: false)
-        seek(to: Int(start * rate))
+        if zoom?.samples(offset: replayOffset, rate: rate, count: clip.count) == nil { setZoom(nil) }
+        load(clip, keepPlace: false, start: start.map { Int($0 * rate) } ?? replayBounds.lowerBound)
+        position = player.transport.position
+        applyProcessing()
     }
 }

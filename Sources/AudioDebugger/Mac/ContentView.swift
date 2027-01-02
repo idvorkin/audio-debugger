@@ -34,7 +34,17 @@ struct ContentView: View {
             if let run = model.captureRun {
                 // Stories 017/018: what the capture set is doing; in turn, the phrase to say, large.
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Capture set: \(run.status)   Esc stops").foregroundStyle(amber).font(.callout.bold())
+                    HStack {
+                        Text("Capture set: \(run.status)").foregroundStyle(amber).font(.callout.bold())
+                            .monospacedDigit()
+                        if let clock = run.clock {
+                            Button(run.mode == .together ? "Stop and save  ↩" : "Stop this mic  ↩") { model.endTake() }
+                            Button("Keep going  K") { model.keepTakeGoing() }.disabled(clock.keepsGoing)
+                                .help("Record until you stop it, past the seconds set in the picker")
+                        }
+                        Button(run.mode == .together ? "Cancel  Esc" : "End here  Esc") { model.stopCaptureSet() }
+                            .help(run.mode == .together ? "Nothing is saved" : "The mics already done are saved")
+                    }
                     if let phrase = run.phrase {
                         Text("Say: “\(phrase)”").font(.title2.bold()).textSelection(.enabled)
                     }
