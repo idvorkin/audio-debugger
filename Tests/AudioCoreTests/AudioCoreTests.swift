@@ -239,6 +239,15 @@ func pitchOfQuietSines(freq: Float) {
     #expect(decibels(rms(y[(5 * 48_000 + 4_800)...])) < -11)
 }
 
+// Loud words in only 5% of the speech (1 s of 20) are still kept near the target, not driven into the limiter.
+@Test func voiceBoostKeepsRareLoudWordsOutOfTheLimiter() {
+    let rate: Float = 48_000
+    let loud = sine(300, amplitude: 0.25, count: 48_000)
+    let x = noise(8 * 48_000, amplitude: 0.001) + sine(300, amplitude: 0.014, count: 19 * 48_000) + loud
+    let y = voiceBoost(x, sampleRate: rate)
+    #expect(abs(decibels(rms(y[(27 * 48_000 + 4_800)...])) - -12) < 1.5)
+}
+
 // A mic that dropped out for more than half the take: the boost is the speech's, as if the dropout weren't there.
 @Test func voiceBoostIgnoresDropouts() {
     let speech = noise(48_000, amplitude: 0.002) + sine(300, amplitude: 0.02, count: 48_000)

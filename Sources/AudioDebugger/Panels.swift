@@ -428,7 +428,9 @@ struct ReplayPanel: View {
             }
             HStack(spacing: 6) {
                 waveform
+                #if os(macOS)
                 AmplifySlider().frame(width: 52)
+                #endif
             }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
@@ -450,7 +452,7 @@ struct ReplayPanel: View {
         GeometryReader { geo in
             Canvas { ctx, size in
                 let cols = model.envelope
-                let gain = Amplify.gain(model.amplifyDB)  // drawn as it is heard
+                let gain = model.heardGain  // drawn as it is heard
                 guard !cols.isEmpty else { return }
                 let mid = size.height / 2
                 var path = Path()
@@ -524,6 +526,7 @@ struct ReplayPanel: View {
     }
 }
 
+#if os(macOS)
 /// Story 029: the replay's gain, 0 dB at the bottom; drag or click anywhere on it. Drawn here, as SwiftUI has no upright
 /// slider.
 private struct AmplifySlider: View {
@@ -565,3 +568,4 @@ private struct AmplifySlider: View {
         }
     }
 }
+#endif

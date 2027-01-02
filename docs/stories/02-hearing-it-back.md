@@ -66,9 +66,12 @@ arrow keys seek. On the Mac a drag zooms (story 028).
 **Summary**: An upright slider beside the replay's waveform adds plain gain, 0 to 30 dB, while it plays; ↑ and ↓ move it
 1 dB (⇧ 5). It stands in for voice boost: moving it turns boost off, and turning boost on puts it back to 0. Peaks are
 rounded off, never clipped, and the waveform is drawn as it is heard. A capture set has one amount for all its rows, and
-starts at 0; the live replay remembers its own.
-**Status**: Built 2027-01-02 (host tests: exact at 0 dB, plain gain, never past full scale, never with boost). By ear: to
-verify by Igor (run).
+starts at 0; the live replay remembers its own. The gain changes together with the clip, so a boosted clip is never
+amplified, not even while the clip without boost is being computed. Mac only: the iPhone and iPad have no slider and no
+gain. Bug reports and the session log name the amount (`amplify_db`).
+**Status**: Built 2027-01-02 (host tests: exact at 0 dB, plain gain, never past full scale, never with boost in a set's
+settings; the gain swapping with the clip is in the app layer, which host tests only compile). By ear: to verify by
+Igor (run).
 **Why**: "Instead of voice boost, I can just do amplify with a slider" (Igor, 2027-01-02).
 
 **Use Case**: As Igor, I want to turn a quiet recording up by hand, so that I can hear it without voice boost's shaping.
@@ -82,19 +85,21 @@ verify by Igor (run).
 - Scenario: In place of voice boost
   - Given voice boost is on
   - When I move the slider
-  - Then voice boost goes off
+  - Then voice boost goes off, and the new gain is heard from the moment the clip without boost plays, not before
 - Scenario: Back to voice boost
   - Given the slider is at 12 dB
   - When I press B
-  - Then voice boost is on and the slider is at 0
+  - Then voice boost is on and the slider is at 0, and the boosted clip never plays 12 dB louder
 
 ## 005 — Noise reduction and voice boost
 
 **Summary**: Replay is cleaned up by default: spectral-gating noise reduction and a voice boost; N and B toggle each,
-live, keeping the place, to compare.
+live, keeping the place, to compare. Voice boost brings speech to -16 dBFS, but its loud words (the 97th percentile of
+the speech) go at most 4 dB over that, so they aren't flattened.
 **Status**: Done (06c69ad, cb62d8a brief speech and dropouts; host tests: voice over hiss improves by more than
 15 dB, one second of speech in twenty levelled to target; 2027-01-02: loud words kept out of the
-limiter and dropouts ignored, host tests; selftest: both toggles, place kept, 20 ms for 5 s)
+limiter, also when they are 5 % of the speech, and dropouts ignored, host tests; selftest: both toggles, place
+kept, 20 ms for 5 s)
 **Why**: The voice should be boosted and the noise reduced on replay too.
 
 **Use Case**: As Igor, I want a quiet, hissy mic to sound like my voice on replay, so that I can judge the words and
@@ -106,6 +111,10 @@ not the hiss.
   - Given my mic records speech at -47 dBFS RMS over a -55 dBFS hiss
   - When I replay with both on
   - Then speech plays at about -16 dBFS RMS and the hiss between words is at least 15 dB under it
+- Scenario: A few loud words
+  - Given a take of quiet speech where one second in twenty is loud
+  - When I replay with voice boost on
+  - Then the loud second plays at about -12 dBFS RMS, not flattened by the limiter
 - Scenario: Compare
   - Given a replay is playing at 2.0 s
   - When I press N

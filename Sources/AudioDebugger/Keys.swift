@@ -4,7 +4,10 @@ import SwiftUI
 
 /// A bare key, as each platform names it: the Mac's `Keys` monitor and the iPad's hardware keyboard both land here.
 enum BareKey: Equatable {
-    case space, escape, left, right, up, down
+    case space, escape, left, right
+    #if os(macOS)
+    case up, down
+    #endif
     case character(String)
 
     /// A `KeyTable` command's key ("space", "left", "r").
@@ -90,9 +93,11 @@ extension AppModel {
         case .escape: closeReplay()
         case .left: jump(seconds: shift ? -5 : -1)
         case .right: jump(seconds: shift ? 5 : 1)
+        #if os(macOS)
         case .up, .down:  // story 029
             guard replayOpen else { return false }
             setAmplify(amplifyDB + (key == .up ? 1 : -1) * (shift ? 5 : 1))
+        #endif
         case .character(let raw):
             // Opens only, never toggles: on the iPad a key can reach both a command and the screen.
             if raw == "?" {
