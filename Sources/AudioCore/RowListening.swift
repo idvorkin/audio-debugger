@@ -5,7 +5,19 @@ import Foundation
 public struct RowListening: Equatable, Sendable {
     public var noiseReduction = false
     /// B's choice; nil until it is made.
-    public var voiceBoost: Bool?
+    public private(set) var voiceBoost: Bool?
+    /// Story 029: plain gain in dB, in place of voice boost: never both.
+    public private(set) var amplifyDB = 0.0
+
+    public mutating func setVoiceBoost(_ on: Bool) {
+        voiceBoost = on
+        if on { amplifyDB = 0 }
+    }
+
+    public mutating func setAmplify(_ db: Double) {
+        amplifyDB = Amplify.clamp(db)
+        voiceBoost = false
+    }
 
     /// Speech under this is quiet: 8 dB below the level voice boost brings it to (-16 dBFS).
     static let quietSpeechDB = -24.0

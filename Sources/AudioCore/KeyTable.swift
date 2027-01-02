@@ -22,6 +22,9 @@ public enum KeyTable {
             "N / B", "Noise reduction / voice boost on and off (for an open capture set, its own)",
             [.init("n", "Noise Reduction On/Off"), .init("b", "Voice Boost On/Off")]),
         KeyHelpEntry(
+            "↑ / ↓ (⇧ for 5 dB)",
+            "Mac: amplify the replay 1 dB more / less, in place of voice boost (the slider beside its waveform)"),
+        KeyHelpEntry(
             "C", "Reset held peaks, clip count and the noise readout", [.init("c", "Reset Peaks and Noise Readout")]),
         KeyHelpEntry("S", "Save the last 20 s as a WAV with its measurements", [.init("s", "Save Sample")]),
         // Mac only (stories 017/018), so no iPad command.

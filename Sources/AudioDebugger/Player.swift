@@ -12,6 +12,9 @@ final class Player {
     private struct State {
         var clip: [Float] = []
         var transport = Transport()
+        var gain: Float = 1
+        /// The gain the last buffer ended at: a change ramps over one buffer, so moving the slider doesn't click.
+        var lastGain: Float = 1
     }
 
     private let state = OSAllocatedUnfairLock(initialState: State())
@@ -70,6 +73,8 @@ final class Player {
         resume()
         state.withLock { $0.transport.restart() }
     }
+    /// Story 029: live, on the render thread; 1 is the clip as it is.
+    func setGain(_ gain: Float) { state.withLock { $0.gain = gain } }
     func setBounds(_ range: Range<Int>?) { state.withLock { $0.transport.setBounds(range) } }
     func seek(to sample: Int) { state.withLock { $0.transport.seek(to: sample) } }
 
@@ -127,9 +132,16 @@ final class Player {
             dst.initialize(repeating: 0, count: frames)
             _ = state.withLockIfAvailable { s in
                 let range = s.transport.advance(frames: frames)
+                let from = s.lastGain, to = s.gain
+                s.lastGain = to
                 s.clip.withUnsafeBufferPointer { src in
                     guard let base = src.baseAddress, !range.isEmpty else { return }
                     dst.update(from: base + range.lowerBound, count: range.count)
+                    guard from != 1 || to != 1 else { return }
+                    let step = (to - from) / Float(range.count)
+                    for i in 0..<range.count {
+                        dst[i] = Amplify.apply(dst[i], gain: from == to ? to : from + step * Float(i + 1))
+                    }
                 }
             }
             return noErr

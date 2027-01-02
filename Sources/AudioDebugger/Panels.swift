@@ -425,42 +425,10 @@ struct ReplayPanel: View {
                 Text(String(format: "%5.1fs / %.1fs", model.seconds(model.position), model.seconds(model.replayLength)))
                     .font(.system(.body, design: .monospaced))
             }
-            GeometryReader { geo in
-                Canvas { ctx, size in
-                    let cols = model.envelope
-                    guard !cols.isEmpty else { return }
-                    let mid = size.height / 2
-                    var path = Path()
-                    for (i, c) in cols.enumerated() {
-                        let x = CGFloat(i) / CGFloat(cols.count) * size.width
-                        path.move(to: CGPoint(x: x, y: mid - CGFloat(c.high) * mid))
-                        path.addLine(to: CGPoint(x: x, y: mid - CGFloat(c.low) * mid + 0.5))
-                    }
-                    ctx.stroke(
-                        path, with: .color(model.playingRow.map(rowColor) ?? purple),
-                        lineWidth: max(1, size.width / CGFloat(cols.count)))
-                    drawSelection(model.selecting, in: model.replayWindow, ctx, size)
-                    let b = model.replayBounds
-                    let px = CGFloat(model.position - b.lowerBound) / CGFloat(max(1, b.count)) * size.width
-                    ctx.fill(Path(CGRect(x: px - 1, y: 0, width: 2, height: size.height)), with: .color(.white))
-                }
-                .contentShape(Rectangle())
-                #if os(macOS)
-                // Story 028: a click seeks; a drag zooms into that stretch and plays it.
-                .gesture(
-                    model.timeDrag(
-                        width: geo.size.width, in: model.replayWindow, click: { t, _ in model.seek(toTime: t) },
-                        select: { w, _ in model.zoomReplay(to: w) })
-                )
-                #else
-                .gesture(
-                    DragGesture(minimumDistance: 0).onChanged { g in
-                        let f = max(0, min(1, g.location.x / max(1, geo.size.width)))
-                        model.seek(to: Int(f * CGFloat(model.replayLength)))
-                    })
-                #endif
+            HStack(spacing: 6) {
+                waveform
+                AmplifySlider().frame(width: 52)
             }
-            .background(panel, in: .rect(cornerRadius: 6))
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 10) {
                     transport; toggles; close
@@ -477,8 +445,49 @@ struct ReplayPanel: View {
         .background(Color.white.opacity(0.04), in: .rect(cornerRadius: 8))
     }
 
+    private var waveform: some View {
+        GeometryReader { geo in
+            Canvas { ctx, size in
+                let cols = model.envelope
+                let gain = Amplify.gain(model.amplifyDB)  // drawn as it is heard
+                guard !cols.isEmpty else { return }
+                let mid = size.height / 2
+                var path = Path()
+                for (i, c) in cols.enumerated() {
+                    let x = CGFloat(i) / CGFloat(cols.count) * size.width
+                    path.move(to: CGPoint(x: x, y: mid - CGFloat(Amplify.apply(c.high, gain: gain)) * mid))
+                    path.addLine(to: CGPoint(x: x, y: mid - CGFloat(Amplify.apply(c.low, gain: gain)) * mid + 0.5))
+                }
+                ctx.stroke(
+                    path, with: .color(model.playingRow.map(rowColor) ?? purple),
+                    lineWidth: max(1, size.width / CGFloat(cols.count)))
+                drawSelection(model.selecting, in: model.replayWindow, ctx, size)
+                let b = model.replayBounds
+                let px = CGFloat(model.position - b.lowerBound) / CGFloat(max(1, b.count)) * size.width
+                ctx.fill(Path(CGRect(x: px - 1, y: 0, width: 2, height: size.height)), with: .color(.white))
+            }
+            .contentShape(Rectangle())
+            #if os(macOS)
+            // Story 028: a click seeks; a drag zooms into that stretch and plays it.
+            .gesture(
+                model.timeDrag(
+                    width: geo.size.width, in: model.replayWindow, click: { t, _ in model.seek(toTime: t) },
+                    select: { w, _ in model.zoomReplay(to: w) })
+            )
+            #else
+            .gesture(
+                DragGesture(minimumDistance: 0).onChanged { g in
+                    let f = max(0, min(1, g.location.x / max(1, geo.size.width)))
+                    model.seek(to: Int(f * CGFloat(model.replayLength)))
+                })
+            #endif
+        }
+        .background(panel, in: .rect(cornerRadius: 6))
+    }
+
     private var processingText: String {
-        let label = model.heard.label
+        let amplified = model.amplifyDB > 0 ? "amplified \(Int(model.amplifyDB)) dB" : ""
+        let label = [model.heard.label, amplified].filter { !$0.isEmpty }.joined(separator: ", ")
         guard label.isEmpty else { return label }
         return model.rowReplay ? "as recorded" : "raw (normalized)"
     }
@@ -511,5 +520,47 @@ struct ReplayPanel: View {
 
     private var close: some View {
         Button(keyed("✕ Close", "Esc")) { model.closeReplay() }
+    }
+}
+
+/// Story 029: the replay's gain, 0 dB at the bottom; drag or click anywhere on it. Drawn here, as SwiftUI has no upright
+/// slider.
+private struct AmplifySlider: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let db = model.amplifyDB, top = Amplify.range.upperBound
+        VStack(spacing: 3) {
+            Text(db > 0 ? "+\(Int(db)) dB" : "0 dB").font(.caption.monospacedDigit()).foregroundStyle(
+                db > 0 ? amber : .secondary)
+            GeometryReader { geo in
+                let travel = max(1, geo.size.height - 14)  // the knob's height
+                let y = 7 + travel * (1 - db / top)
+                ZStack {
+                    Capsule().fill(Color.white.opacity(0.15)).frame(width: 4)
+                        .position(x: geo.size.width / 2, y: geo.size.height / 2)
+                    Capsule().fill(amber).frame(width: 4, height: max(0, geo.size.height - y))
+                        .position(x: geo.size.width / 2, y: (geo.size.height + y) / 2)
+                    Circle().fill(.white).frame(width: 14, height: 14).position(x: geo.size.width / 2, y: y)
+                }
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0).onChanged { g in
+                        model.setAmplify((1 - (g.location.y - 7) / travel) * top)
+                    })
+            }
+            Text(keyed("Amp", "↑↓")).font(.caption2).foregroundStyle(.secondary)
+        }
+        .help("Amplify: plain gain while it plays, in place of voice boost")
+        .accessibilityElement()
+        .accessibilityLabel("Amplify")
+        .accessibilityValue("\(Int(db)) decibels")
+        .accessibilityAdjustableAction { direction in
+            switch direction {
+            case .increment: model.setAmplify(db + 1)
+            case .decrement: model.setAmplify(db - 1)
+            @unknown default: break
+            }
+        }
     }
 }

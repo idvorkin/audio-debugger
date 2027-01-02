@@ -61,12 +61,40 @@ arrow keys seek. On the Mac a drag zooms (story 028).
   - When I click at the middle of its waveform
   - Then playback continues from the middle
 
+## 029 — Amplify the replay
+
+**Summary**: An upright slider beside the replay's waveform adds plain gain, 0 to 30 dB, while it plays; ↑ and ↓ move it
+1 dB (⇧ 5). It stands in for voice boost: moving it turns boost off, and turning boost on puts it back to 0. Peaks are
+rounded off, never clipped, and the waveform is drawn as it is heard. A capture set has one amount for all its rows, and
+starts at 0; the live replay remembers its own.
+**Status**: Built 2027-01-02 (host tests: exact at 0 dB, plain gain, never past full scale, never with boost). By ear: to
+verify by Igor (run).
+**Why**: "Instead of voice boost, I can just do amplify with a slider" (Igor, 2027-01-02).
+
+**Use Case**: As Igor, I want to turn a quiet recording up by hand, so that I can hear it without voice boost's shaping.
+
+**Acceptance Criteria**
+
+- Scenario: Turn it up while it plays
+  - Given a quiet recording is playing
+  - When I drag the slider up to 12 dB
+  - Then it gets 12 dB louder without restarting, and the panel shows +12 dB
+- Scenario: In place of voice boost
+  - Given voice boost is on
+  - When I move the slider
+  - Then voice boost goes off
+- Scenario: Back to voice boost
+  - Given the slider is at 12 dB
+  - When I press B
+  - Then voice boost is on and the slider is at 0
+
 ## 005 — Noise reduction and voice boost
 
 **Summary**: Replay is cleaned up by default: spectral-gating noise reduction and a voice boost; N and B toggle each,
 live, keeping the place, to compare.
 **Status**: Done (06c69ad, cb62d8a brief speech and dropouts; host tests: voice over hiss improves by more than
-15 dB, one second of speech in twenty levelled to target; selftest: both toggles, place kept, 20 ms for 5 s)
+15 dB, one second of speech in twenty levelled to target; 2027-01-02: loud words kept out of the
+limiter and dropouts ignored, host tests; selftest: both toggles, place kept, 20 ms for 5 s)
 **Why**: The voice should be boosted and the noise reduced on replay too.
 
 **Use Case**: As Igor, I want a quiet, hissy mic to sound like my voice on replay, so that I can judge the words and

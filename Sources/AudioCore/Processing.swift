@@ -38,7 +38,9 @@ struct Biquad {
 /// Voice boost: band-limit to 90 Hz–7.5 kHz (4th order each side), bring the speech to `targetDB` RMS, then
 /// soft-limit with tanh so peaks round off instead of clipping. Speech is the frames at least 6 dB over the floor
 /// (the 20th-percentile frame), levelled by their median: a fixed percentile of all frames lands on the background
-/// when only a second of a 20-second clip is speech, and drives that speech hard into the limiter.
+/// when only a second of a 20-second clip is speech, and drives that speech hard into the limiter. The loud words (the
+/// speech frames' 90th percentile) go no higher than 4 dB over the target, so a loud take with quiet passages isn't
+/// flattened. Digital silence (a dropout) is neither speech nor floor.
 public func voiceBoost(_ x: [Float], sampleRate: Float, targetDB: Float = -16) -> [Float] {
     let hp = Biquad.highPass(90, rate: sampleRate)
     let lp = Biquad.lowPass(min(7500, sampleRate / 2 - 1), rate: sampleRate)
@@ -46,12 +48,15 @@ public func voiceBoost(_ x: [Float], sampleRate: Float, targetDB: Float = -16) -
     let frame = max(1, Int(sampleRate) / 50)  // 20 ms
     let frames = y.count / frame
     guard frames > 0 else { return y }
-    let loudness = (0..<frames).map { rms(y[$0 * frame..<($0 + 1) * frame]) }.sorted()
-    let floor = loudness[frames / 5]
+    let loudness = (0..<frames).map { rms(y[$0 * frame..<($0 + 1) * frame]) }.filter { $0 > 1e-6 }.sorted()
+    guard !loudness.isEmpty else { return y }
+    let floor = loudness[loudness.count / 5]
     let speech = loudness.filter { $0 >= floor * 2 }
-    let loud = speech.isEmpty ? loudness[min(frames - 1, Int(Float(frames) * 0.9))] : speech[speech.count / 2]
-    guard loud > 0 else { return y }
-    let gain = pow(10, targetDB / 20) / loud
+    let target = pow(10, targetDB / 20)
+    let gain =
+        speech.isEmpty
+        ? target / loudness[loudness.count * 9 / 10]
+        : min(target / speech[speech.count / 2], target * pow(10, 4 / 20) / speech[speech.count * 9 / 10])
     let drive: Float = 1.2
     return y.map { tanh($0 * gain * drive) / drive }  // unity gain for small signals, peaks under 1/drive
 }

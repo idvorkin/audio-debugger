@@ -25,6 +25,7 @@ private enum Key {
     static let mic = "micUID"
     static let noiseReduction = "noiseReduction"
     static let voiceBoost = "voiceBoost"
+    static let amplify = "amplifyDB"
     static let output = "outputUID"
 }
 
@@ -75,9 +76,21 @@ final class AppModel {
             if oldValue != processing { applyProcessing() }
         }
     }
+    /// Story 029: the live replay's gain in dB, remembered like its toggles; a capture set's is in `listening`.
+    private var liveAmplifyDB = Amplify.clamp(UserDefaults.standard.double(forKey: Key.amplify)) {
+        didSet {
+            UserDefaults.standard.set(liveAmplifyDB, forKey: Key.amplify)
+            player.setGain(Amplify.gain(amplifyDB))
+        }
+    }
     /// Story 019: how the open capture set's rows are heard; apart from `processing`, which is the live replay's.
     var listening = RowListening() {
-        didSet { if oldValue != listening { applyProcessing() } }
+        didSet {
+            if oldValue.noiseReduction != listening.noiseReduction || oldValue.voiceBoost != listening.voiceBoost {
+                applyProcessing()
+            }
+            player.setGain(Amplify.gain(amplifyDB))
+        }
     }
     /// Story 028: the stretch of time zoomed into and played, on the set's timeline (or from a live replay's start);
     /// nil is all of it. `selecting` is the one being dragged.
@@ -489,7 +502,29 @@ final class AppModel {
     }
 
     func setVoiceBoost(_ on: Bool) {
-        if rowReplay { listening.voiceBoost = on } else { processing.voiceBoost = on }
+        if rowReplay {
+            listening.setVoiceBoost(on)
+        } else {
+            processing.voiceBoost = on
+            if on { liveAmplifyDB = 0 }
+        }
+        SessionLog.shared.event("voice_boost", ["on": on, "row": playingRow.map { $0 + 1 } as Any])
+    }
+
+    /// Story 029: the gain the replay plays at, in place of voice boost.
+    var amplifyDB: Double { rowReplay ? listening.amplifyDB : liveAmplifyDB }
+
+    /// The slider, ↑ and ↓: applied while it plays. Turns voice boost off, so the two never stack.
+    func setAmplify(_ db: Double) {
+        let db = Amplify.clamp(db)
+        guard db != amplifyDB else { return }
+        if rowReplay {
+            listening.setAmplify(db)
+        } else {
+            processing.voiceBoost = false
+            liveAmplifyDB = db
+        }
+        SessionLog.shared.event("amplify", ["db": db, "row": playingRow.map { $0 + 1 } as Any])
     }
 
     /// Put the clip for the current toggles into the player, keeping the place, computing it off the main thread the
@@ -536,6 +571,7 @@ final class AppModel {
     }
 
     private func load(_ clip: [Float], keepPlace: Bool, start: Int = 0) {
+        player.setGain(Amplify.gain(amplifyDB))
         do {
             try player.load(
                 clip, sampleRate: clipRate, keepPlace: keepPlace, bounds: replayBounds, start: start)

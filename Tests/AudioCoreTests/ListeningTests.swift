@@ -30,10 +30,10 @@ private func reading(speech: Double?, peak: Double) -> MicScore.Reading {
     #expect(listening.reason(quiet, automatic: true) == "speech is only -29 dB")
     #expect(!listening.boosts(loud, automatic: true))
     #expect(!listening.boosts(quiet, automatic: false))  // a dictation
-    listening.voiceBoost = false
+    listening.setVoiceBoost(false)
     #expect(!listening.boosts(quiet, automatic: true))
     #expect(listening.reason(quiet, automatic: true) == nil)
-    listening.voiceBoost = true
+    listening.setVoiceBoost(true)
     #expect(listening.boosts(loud, automatic: true))
 }
 
@@ -126,5 +126,31 @@ private func silentRow(_ index: Int, rate: Double, offset: Double) -> Comparison
     #expect(Comparison.start(switching: Transport(length: 176_400, start: 44100), from: b, to: a) == 60000)
     for n in stride(from: 0, to: 176_400, by: 97) {
         #expect(Comparison.start(switching: Transport(length: 176_400, start: n), from: b, to: b) == n)
+    }
+}
+
+// Story 029.
+
+@Test func amplifyAndBoostNeverStack() {
+    var listening = RowListening()
+    let quiet = reading(speech: -29.4, peak: -14.1)
+    listening.setAmplify(12.4)
+    #expect(listening.amplifyDB == 12)
+    #expect(!listening.boosts(quiet, automatic: true))
+    listening.setVoiceBoost(true)
+    #expect(listening.amplifyDB == 0)
+    listening.setAmplify(99)
+    #expect(listening.amplifyDB == 30)
+    #expect(listening.voiceBoost == false)
+}
+
+@Test func amplifyIsExactAtZeroPlainGainBelowTheKneeAndNeverClips() {
+    #expect(Amplify.apply(0.98, gain: Amplify.gain(0)) == 0.98)
+    #expect(abs(Amplify.apply(-0.05, gain: Amplify.gain(20)) - -0.5) < 1e-6)
+    var last: Float = 0
+    for i in 0...100 {  // rises all the way, so the drawn envelope is the heard one
+        let y = Amplify.apply(Float(i) / 100, gain: Amplify.gain(10))
+        #expect(y >= last && y <= 1)
+        last = y
     }
 }
