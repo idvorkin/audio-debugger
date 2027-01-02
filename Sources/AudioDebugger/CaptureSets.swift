@@ -37,7 +37,10 @@ extension AppModel {
     /// and the built-in one, plus any others switched on last time, and each mode's last seconds.
     func openCapturePicker(_ mode: CaptureSet.Mode) {
         let extras = UserDefaults.standard.array(forKey: Self.captureExtrasKey) as? [String] ?? []
-        let seconds = UserDefaults.standard.object(forKey: Self.captureSecondsKey(mode)) as? Double
+        var seconds: [CaptureSet.Mode: Double] = [:]
+        for mode in [CaptureSet.Mode.together, .inTurn] {
+            seconds[mode] = UserDefaults.standard.object(forKey: Self.captureSecondsKey(mode)) as? Double
+        }
         capturePlan = CapturePlan(mics: mics, extras: Set(extras), mode: mode, seconds: seconds)
         SessionLog.shared.event("capture_picker", ["mode": mode.rawValue])
     }

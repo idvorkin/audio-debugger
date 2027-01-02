@@ -119,8 +119,10 @@ is worst.
 
 **Summary**: M (and ⇧M) opens a picker in the main window: a switch per mic, at once or in turn, and a seconds
 slider (2–60 s). Private Mic, every USB mic and the built-in one always start on; the rest start off, Bluetooth and
-iPhone mics saying what opening them would do. Any of the rest switched on are remembered, and the seconds for each mode. Keys: 1–9 switch a mic, T at once / in turn, ← / → seconds, Return starts, Esc cancels.
-**Status**: Built in e0735e6 (host tests: safe mics on, risky off, remembered, digits, mode, seconds). Selftest: the
+iPhone mics saying what opening them would do. Any of the rest switched on are remembered, and the seconds for each mode: switching the mode switches to
+that mode's own seconds. Keys: 1–9 switch a mic, T at once / in turn, ← / → seconds, Return starts, Esc cancels.
+**Status**: Built in e0735e6 (host tests: safe mics on, risky off, remembered, digits, mode, seconds; 2027-01-02:
+each mode keeping its own seconds). Selftest: the
 picker opens with only the built-in mic on and both iPhones off; 1, T, → give the expected plan; Esc closes it with
 no mic opened. `docs/picker.png`. Private Mic, USB and built-in always on, the rest remembered (2027-01-02): host
 tests. Including AirPods and Return: to verify by Igor (run).
@@ -151,6 +153,10 @@ when I mean to, and never by accident.
   - Given I took an at-once set at 15 s
   - When I press M again
   - Then the slider starts at 15 s, and ⇧M's still starts at its own last choice (6 s at first)
+- Scenario: Switching the mode in the picker
+  - Given the picker is up at once, at 30 s, and I have never changed in turn's seconds
+  - When I press T
+  - Then the slider goes to 6 s, and T again puts it back to 30 s
 - Scenario: Cancel
   - Given the picker is up
   - When I press Esc
