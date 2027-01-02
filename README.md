@@ -45,7 +45,7 @@ A native macOS app for finding out how a microphone actually sounds: see the sig
 
 ![Capture set viewer: mics ranked by score, aligned waveforms, overlaid spectra](docs/compare.png)
 - **Recent Wispr Flow dictations (W or ⇧⌘O, Mac)**: the last 9 that still have their audio, in the same viewer, newest
-  first instead of ranked, each with what Wispr Flow heard. Its database is only read
+  first instead of ranked, each with the mic it used and what Wispr Flow heard. Its database is only read
   ([story 022](docs/stories/05-comparing-mics.md#022--hear-what-wispr-flow-captured)).
 
 ## Hearing it back
@@ -63,6 +63,7 @@ last 5 / 10 / 20 s (Space with nothing open replays 20 s). **?** lists every key
   scrubs on an iPhone or iPad.
 - **Noise reduction (N)**: spectral gating, with the noise profile learned from the quietest moments of the clip.
 - **Voice boost (B)**: voice band only (90 Hz–7.5 kHz), speech brought to -16 dBFS, peaks soft-limited.
+- **Amplify (↑ / ↓, ⇧ for 5 dB, Mac)**: the slider beside the waveform turns a quiet clip up, in place of voice boost.
 - Toggle either while it plays: it keeps your place, so you can A/B the difference.
 - **Output (O, Mac)**: replay plays on an output chosen apart from the mic (the system default, then each speaker or
   headphone in turn), named on the line under the input and remembered. An unplugged choice falls back to the system
