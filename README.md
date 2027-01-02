@@ -62,15 +62,16 @@ last 5 / 10 / 20 s (Space with nothing open replays 20 s). **?** lists every key
   waveform, or use the scrubber. Dragging across the waveform zooms into that stretch on the Mac (Z zooms out) and
   scrubs on an iPhone or iPad.
 - **Noise reduction (N)**: spectral gating, with the noise profile learned from the quietest moments of the clip.
-- **Voice boost (B)**: voice band only (90 Hz–7.5 kHz), speech brought to -16 dBFS, peaks soft-limited.
-- **Amplify (↑ / ↓, ⇧ for 5 dB, Mac)**: the slider beside the waveform turns a quiet clip up, in place of voice boost.
+- **Voice boost (B)**: voice band only (90 Hz–7.5 kHz), speech brought to -16 dBFS (less if that would flatten
+  its loud words), peaks soft-limited.
 - Toggle either while it plays: it keeps your place, so you can A/B the difference.
+- **Amplify (↑ / ↓, ⇧ for 5 dB, Mac)**: the slider beside the waveform turns a quiet clip up, in place of voice boost.
 - **Output (O, Mac)**: replay plays on an output chosen apart from the mic (the system default, then each speaker or
   headphone in turn), named on the line under the input and remembered. An unplugged choice falls back to the system
   default until it is back. The Mac's own sound settings are never changed. On an iPhone or iPad the line shows the
   system's route, with its route picker to change it, in amber when a headset's open mic ties the output to it.
 
-On a hissy mic, the two together raise the voice above the hiss between words by more than 15 dB (a host test).
+On a hissy mic, noise reduction and voice boost together raise the voice above the hiss between words by more than 15 dB (a host test).
 
 ## Bug reports
 

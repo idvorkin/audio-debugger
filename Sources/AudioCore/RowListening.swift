@@ -1,10 +1,11 @@
 import Foundation
 
 /// Story 019: how an open capture set's rows are heard. As recorded to start with, so the mics compare fairly, except
-/// that a quiet row gets voice boost by itself; once B is pressed, that choice holds for every row of the open set.
+/// that a quiet row gets voice boost by itself; once B is pressed or the
+/// slider moved (story 029), that choice holds for every row of the open set.
 public struct RowListening: Equatable, Sendable {
     public var noiseReduction = false
-    /// B's choice; nil until it is made.
+    /// B's choice, or off once the slider is moved; nil until either.
     public private(set) var voiceBoost: Bool?
     /// Story 029: plain gain in dB, in place of voice boost: never both.
     public private(set) var amplifyDB = 0.0
