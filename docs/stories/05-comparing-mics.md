@@ -5,7 +5,7 @@ Mac only. Design: [docs/specs/2026-11-26-compare-mics.md](../specs/2026-11-26-co
 ## 017 — Capture every mic at once
 
 **Summary**: M records the mics chosen in its picker (story 021; Bluetooth and iPhone mics start off) at the same
-time for the picker's seconds (10 s to start), or until stopped, into one capture set: a folder with each mic's raw WAV, its measurements, and a manifest that lines the
+time for the picker's seconds (30 s to start), or until stopped, into one capture set: a folder with each mic's raw WAV, its measurements, and a manifest that lines the
 streams up.
 **Status**: Built in e845c84 (ad-ppq; host tests for the manifest, offsets, mic filter and score; a failed or
 silent mic left out of the offsets in 70bdc6b, host test). Selftest: a 2 s set of the built-in mic alone, kept going

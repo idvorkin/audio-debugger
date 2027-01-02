@@ -55,7 +55,7 @@ public struct CapturePlan: Equatable, Sendable {
         }
     }
 
-    public static func defaultSeconds(_ mode: CaptureSet.Mode) -> Double { mode == .together ? 10 : 6 }
+    public static func defaultSeconds(_ mode: CaptureSet.Mode) -> Double { mode == .together ? 30 : 6 }
 
     private static func clamp(_ s: Double) -> Double { min(max(s, secondsRange.lowerBound), secondsRange.upperBound) }
 }

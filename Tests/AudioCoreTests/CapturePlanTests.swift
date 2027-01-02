@@ -39,7 +39,7 @@ private let all = [airpods, macbook, iphone, usbMic]
 
 @Test func modeAndSecondsStayInRange() {
     var p = CapturePlan(mics: all, mode: .together)
-    #expect(p.seconds == 10)
+    #expect(p.seconds == 30)
     p.toggleMode()
     #expect(p.mode == .inTurn)
     for _ in 0..<80 { p.adjust(by: 1) }
