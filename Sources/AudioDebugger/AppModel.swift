@@ -25,6 +25,7 @@ private enum Key {
     static let mic = "micUID"
     static let noiseReduction = "noiseReduction"
     static let voiceBoost = "voiceBoost"
+    static let amplify = "amplifyDB"
     static let output = "outputUID"
 }
 
@@ -68,16 +69,27 @@ final class AppModel {
     private(set) var playing = false
     private(set) var envelope: [EnvelopeColumn] = []
     private(set) var processingBusy = false
-    var processing: Processing {
+    private(set) var processing: Processing {
         didSet {
             UserDefaults.standard.set(processing.noiseReduction, forKey: Key.noiseReduction)
             UserDefaults.standard.set(processing.voiceBoost, forKey: Key.voiceBoost)
             if oldValue != processing { applyProcessing() }
         }
     }
+    /// Story 029: the live replay's gain in dB, remembered like its toggles; a capture set's is in `listening`.
+    private var liveAmplifyDB = Amplify.clamp(UserDefaults.standard.double(forKey: Key.amplify)) {
+        didSet { UserDefaults.standard.set(liveAmplifyDB, forKey: Key.amplify) }
+    }
+    /// The gain the clip in the player is heard at, so the waveform is drawn through it.
+    private(set) var heardGain: Float = 1
     /// Story 019: how the open capture set's rows are heard; apart from `processing`, which is the live replay's.
     var listening = RowListening() {
-        didSet { if oldValue != listening { applyProcessing() } }
+        didSet {
+            if oldValue.noiseReduction != listening.noiseReduction || oldValue.voiceBoost != listening.voiceBoost {
+                applyProcessing()
+            }
+            applyGain()
+        }
     }
     /// Story 028: the stretch of time zoomed into and played, on the set's timeline (or from a live replay's start);
     /// nil is all of it. `selecting` is the one being dragged.
@@ -136,6 +148,8 @@ final class AppModel {
     private var rawClip: [Float] = []
     /// The clip in the player: `rawClip`, processed or not.
     private var heardClip: [Float] = []
+    /// How the clip in the player was processed; behind `heard` while the wanted clip is computed.
+    private var loaded: Processing?
     private var clipRate: Double = 48_000
     private var processed: [Processing: [Float]] = [:]
     private var timer: Timer?
@@ -447,7 +461,7 @@ final class AppModel {
             "replay",
             [
                 "asked": seconds, "seconds": Double(clip.count) / clipRate, "peak": decibels(peak(clip[...])),
-                "rms": decibels(rms(clip[...])), "processing": processing.label,
+                "rms": decibels(rms(clip[...])), "processing": processing.label, "amplify_db": amplifyDB,
             ])
         Log.replay.info(
             "replay \(seconds, privacy: .public)s: \(Double(clip.count) / self.clipRate, format: .fixed(precision: 1), privacy: .public)s captured, peak \(decibels(peak(clip[...])), format: .fixed(precision: 1), privacy: .public) dB, rms \(decibels(rms(clip[...])), format: .fixed(precision: 1), privacy: .public) dB"
@@ -455,8 +469,9 @@ final class AppModel {
         // Start playing the plain (normalized) clip at once, so the transport is set the moment replay is asked
         // for; the processed clip swaps in keeping the place, and any pause or seek made meanwhile.
         let plain = normalizePeak(clip)
-        processed[Processing(noiseReduction: false, voiceBoost: false)] = plain
-        load(plain, keepPlace: false)
+        let asIs = Processing(noiseReduction: false, voiceBoost: false)
+        processed[asIs] = plain
+        load(plain, asIs, keepPlace: false)
         applyProcessing()
     }
 
@@ -489,16 +504,57 @@ final class AppModel {
     }
 
     func setVoiceBoost(_ on: Bool) {
-        if rowReplay { listening.voiceBoost = on } else { processing.voiceBoost = on }
+        if rowReplay {
+            listening.setVoiceBoost(on)
+        } else {
+            if on { liveAmplifyDB = 0 }  // first, so a clip swapped in by the toggle gets the new gain
+            processing.voiceBoost = on
+            applyGain()
+        }
+        SessionLog.shared.event("voice_boost", ["on": on, "row": playingRow.map { $0 + 1 } as Any])
     }
+
+    /// Story 029: the gain chosen for the replay, in place of voice boost. Mac only.
+    var amplifyDB: Double {
+        #if os(macOS)
+        return rowReplay ? listening.amplifyDB : liveAmplifyDB
+        #else
+        return 0
+        #endif
+    }
+
+    /// Changes the gain while it plays. With another clip on its way the gain waits for it (`load` sets both), so a
+    /// boosted clip is never amplified.
+    private func applyGain() {
+        guard loaded == heard else { return }
+        heardGain = Amplify.gain(amplifyDB)
+        player.setGain(heardGain)
+    }
+
+    #if os(macOS)
+    /// The slider, ↑ and ↓: applied while it plays. Turns voice boost off, so the two never stack.
+    func setAmplify(_ db: Double) {
+        let db = Amplify.clamp(db)
+        guard db != amplifyDB else { return }
+        if rowReplay {
+            listening.setAmplify(db)
+        } else {
+            liveAmplifyDB = db
+            processing.voiceBoost = false
+            applyGain()
+        }
+        SessionLog.shared.event("amplify", ["db": db, "row": playingRow.map { $0 + 1 } as Any])
+    }
+    #endif
 
     /// Put the clip for the current toggles into the player, keeping the place, computing it off the main thread the
     /// first time. A capture set's row is never normalized, so the mics' levels stay comparable without the boost.
     private func applyProcessing() {
         guard replayOpen else { return }
         let want = heard
+        guard want != loaded else { return }
         if let ready = processed[want] {
-            load(ready, keepPlace: true)
+            load(ready, want, keepPlace: true)
             return
         }
         let normalizes = !rowReplay
@@ -530,15 +586,17 @@ final class AppModel {
                 Log.replay.info(
                     "processed \(want.label.isEmpty ? "normalized" : want.label, privacy: .public) in \(ms, format: .fixed(precision: 0), privacy: .public) ms: rms \(decibels(rms(out[...])), format: .fixed(precision: 1), privacy: .public) dB, peak \(decibels(peak(out[...])), format: .fixed(precision: 1), privacy: .public) dB"
                 )
-                if self.heard == want { self.load(out, keepPlace: true) }
+                if self.heard == want { self.load(out, want, keepPlace: true) }
             }
         }
     }
 
-    private func load(_ clip: [Float], keepPlace: Bool, start: Int = 0) {
+    private func load(_ clip: [Float], _ how: Processing, keepPlace: Bool, start: Int = 0) {
+        loaded = how
+        heardGain = Amplify.gain(amplifyDB)
         do {
             try player.load(
-                clip, sampleRate: clipRate, keepPlace: keepPlace, bounds: replayBounds, start: start)
+                clip, gain: heardGain, sampleRate: clipRate, keepPlace: keepPlace, bounds: replayBounds, start: start)
             if !keepPlace { player.play() }
             heardClip = clip
             refreshEnvelope()
@@ -660,11 +718,12 @@ final class AppModel {
         processingBusy = false
         rawClip = clip
         clipRate = rate
-        processed = [Processing(noiseReduction: false, voiceBoost: false): clip]
+        let asIs = Processing(noiseReduction: false, voiceBoost: false)
+        processed = [asIs: clip]
         replayLength = clip.count
         replayOpen = true
         if zoom?.samples(offset: replayOffset, rate: rate, count: clip.count) == nil { setZoom(nil) }
-        load(clip, keepPlace: false, start: start ?? replayBounds.lowerBound)
+        load(clip, asIs, keepPlace: false, start: start ?? replayBounds.lowerBound)
         position = player.transport.position
         applyProcessing()
     }

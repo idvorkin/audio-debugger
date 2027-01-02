@@ -51,15 +51,21 @@ enum SelfTest {
             model.seek(to: model.replayLength / 2)
             Log.selftest.info(
                 "seek to middle: \(model.seconds(model.position), format: .fixed(precision: 2), privacy: .public)s")
-            model.processing.noiseReduction.toggle()
+            #if os(macOS)
+            let amplified = model.amplifyDB  // remembered, and voice boost clears it
+            #endif
+            model.setNoiseReduction(!model.processing.noiseReduction)
             await wait(1.5)
-            model.processing.voiceBoost.toggle()
+            model.setVoiceBoost(!model.processing.voiceBoost)
             await wait(1.5)
             Log.selftest.info(
                 "after toggles (\(model.processing.label, privacy: .public)): position \(model.seconds(model.position), format: .fixed(precision: 2), privacy: .public)s, length \(model.seconds(model.replayLength), format: .fixed(precision: 2), privacy: .public)s"
             )
-            model.processing.noiseReduction.toggle()
-            model.processing.voiceBoost.toggle()
+            model.setNoiseReduction(!model.processing.noiseReduction)
+            model.setVoiceBoost(!model.processing.voiceBoost)
+            #if os(macOS)
+            if amplified > 0 { model.setAmplify(amplified) }
+            #endif
             model.restart()
             await wait(1)
             Log.selftest.info(

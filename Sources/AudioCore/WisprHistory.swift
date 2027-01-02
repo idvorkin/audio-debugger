@@ -43,8 +43,11 @@ public enum WisprHistory {
         }
         try check(sqlite3_open_v2(name, &db, flags, nil), is: SQLITE_OK)
         sqlite3_busy_timeout(db, 2000)  // Wispr Flow writing a dictation just now
+        // An older Wispr Flow's table has no micDevice.
+        let hasMic =
+            sqlite3_table_column_metadata(db, nil, "History", "micDevice", nil, nil, nil, nil, nil) == SQLITE_OK
         var statement: OpaquePointer?
-        try check(sqlite3_prepare_v2(db, WisprFlow.query, -1, &statement, nil), is: SQLITE_OK)
+        try check(sqlite3_prepare_v2(db, WisprFlow.query(hasMic: hasMic), -1, &statement, nil), is: SQLITE_OK)
         defer { sqlite3_finalize(statement) }
         func text(_ column: Int32) -> String? { sqlite3_column_text(statement, column).map { String(cString: $0) } }
         var rows: [WisprFlow.Dictation] = []
@@ -59,7 +62,7 @@ public enum WisprHistory {
             rows.append(
                 WisprFlow.Dictation(
                     timestamp: text(0) ?? "", app: text(1) ?? "", editedText: text(2), formattedText: text(3),
-                    asrText: text(4), audio: audio))
+                    asrText: text(4), audio: audio, micDevice: text(6)))
         }
         guard !rows.isEmpty else { throw Problem.noAudio }
         return rows

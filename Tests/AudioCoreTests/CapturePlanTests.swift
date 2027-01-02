@@ -50,7 +50,22 @@ private let all = [airpods, macbook, iphone, usbMic]
 }
 
 @Test func rememberedSecondsStartTheSliderWithinRange() {
-    #expect(CapturePlan(mics: all, mode: .together, seconds: 13).seconds == 13)
-    #expect(CapturePlan(mics: all, mode: .inTurn, seconds: 90).seconds == 60)
-    #expect(CapturePlan(mics: all, mode: .inTurn, seconds: 0).seconds == 2)
+    #expect(CapturePlan(mics: all, mode: .together, seconds: [.together: 13]).seconds == 13)
+    #expect(CapturePlan(mics: all, mode: .inTurn, seconds: [.inTurn: 90]).seconds == 60)
+    #expect(CapturePlan(mics: all, mode: .inTurn, seconds: [.inTurn: 0]).seconds == 2)
+}
+
+@Test func switchingTheModeSwitchesToItsOwnSeconds() {
+    var p = CapturePlan(mics: all, mode: .together, seconds: [.together: 20])
+    p.toggleMode()
+    #expect(p.seconds == 6)  // in turn's default, not at once's 20
+    p.adjust(by: 2)
+    p.toggleMode()
+    #expect(p.seconds == 20)
+    p.toggleMode()
+    #expect(p.seconds == 8)
+
+    p = CapturePlan(mics: all, mode: .inTurn, seconds: [.inTurn: 9])
+    p.toggleMode()
+    #expect(p.seconds == 30)
 }

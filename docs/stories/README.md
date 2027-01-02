@@ -32,6 +32,7 @@ Mike Cohn use case plus Gherkin acceptance criteria. Each story: **Summary**, **
 | A | Replay from the start |
 | ← / → (⇧ for 5 s) | Jump back / forward 1 s |
 | N / B | Noise reduction / voice boost on and off (for an open capture set, its own) |
+| ↑ / ↓ (⇧ for 5 dB) | Mac: amplify the replay 1 dB more / less, in place of voice boost (the slider beside its waveform) |
 | C | Reset held peaks, clip count and the noise readout |
 | S | Save the last 20 s as a WAV with its measurements |
 | M / ⇧M | Mac: pick mics to capture into one set, at once / in turn; in the picker 1–9 switch a mic, T at once or in turn, ← / → seconds, Return starts; while recording, Return stops and saves, K keeps going, Esc cancels |

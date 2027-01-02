@@ -21,13 +21,15 @@ public struct Comparison: Sendable {
         public let problem: String?
         /// A dictation's transcript (story 022). Shown, not logged: its name finds it in Wispr Flow.
         public let text: String?
+        /// The mic a dictation was made with, when Wispr Flow says; a capture set's row is named by its mic.
+        public let mic: String?
         /// 600 min/max buckets of the samples, and their peak: worked out once, for drawing.
         public let envelope: [(min: Float, max: Float)]
         public let peak: Float
 
         public init(
             stream: CaptureSet.Stream, samples: [Float], rate: Double, reading: MicScore.Reading?,
-            spectrum: [SpectrumPoint], problem: String?, text: String? = nil
+            spectrum: [SpectrumPoint], problem: String?, text: String? = nil, mic: String? = nil
         ) {
             self.stream = stream
             self.samples = samples
@@ -36,17 +38,18 @@ public struct Comparison: Sendable {
             self.spectrum = spectrum
             self.problem = problem
             self.text = text
+            self.mic = mic
             envelope = AudioCore.envelope(samples, buckets: 600)
             peak = AudioCore.peak(samples[...])
         }
 
         /// A row with audio: scored (`MicScore`) and its long-term spectrum worked out.
         public static func measured(
-            _ stream: CaptureSet.Stream, samples: [Float], rate: Double, text: String? = nil
+            _ stream: CaptureSet.Stream, samples: [Float], rate: Double, text: String? = nil, mic: String? = nil
         ) -> Row {
             Row(
                 stream: stream, samples: samples, rate: rate, reading: MicScore.measure(samples, sampleRate: rate),
-                spectrum: averageSpectrum(samples, rate: rate), problem: nil, text: text)
+                spectrum: averageSpectrum(samples, rate: rate), problem: nil, text: text, mic: mic)
         }
 
         public var seconds: Double { rate > 0 ? Double(samples.count) / rate : 0 }

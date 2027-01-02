@@ -99,6 +99,7 @@ extension AppModel {
             "speech_db": .double(Double(levels?.speechDB ?? -200)),
             "separation_db": .double(Double(levels?.separationDB ?? 0)),
             "noise_reduction": .bool(heard.noiseReduction), "voice_boost": .bool(heard.voiceBoost),
+            "amplify_db": .double(amplifyDB),
         ]
         if let micError { c["mic_error"] = .string(micError) }
         if let silenceError { c["mic_silence"] = .string(silenceError) }  // story 024

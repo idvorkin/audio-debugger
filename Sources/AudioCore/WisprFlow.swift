@@ -9,11 +9,13 @@ public enum WisprFlow {
     public static let limit = 9
 
     /// The newest dictations that still have their audio (Wispr Flow drops it from older ones), in column order:
-    /// timestamp, app, editedText, formattedText, asrText, audio.
-    public static let query = """
-        select timestamp, app, editedText, formattedText, asrText, audio from History
+    /// timestamp, app, editedText, formattedText, asrText, audio, micDevice (null from a database without that column).
+    static func query(hasMic: Bool) -> String {
+        """
+        select timestamp, app, editedText, formattedText, asrText, audio, \(hasMic ? "micDevice" : "null") from History
         where audio is not null and length(audio) > 0 order by timestamp desc limit \(limit)
         """
+    }
 
     /// One `History` row, as read.
     public struct Dictation: Sendable {
@@ -25,10 +27,12 @@ public enum WisprFlow {
         public var formattedText: String?
         public var asrText: String?
         public var audio: Data
+        /// The mic as Wispr Flow names it: "Built-in mic (recommended)", "Wireless  (USB)"; empty when it didn't say.
+        public var micDevice: String?
 
         public init(
             timestamp: String, app: String = "", editedText: String? = nil,
-            formattedText: String? = nil, asrText: String? = nil, audio: Data
+            formattedText: String? = nil, asrText: String? = nil, audio: Data, micDevice: String? = nil
         ) {
             self.timestamp = timestamp
             self.app = app
@@ -36,6 +40,14 @@ public enum WisprFlow {
             self.formattedText = formattedText
             self.asrText = asrText
             self.audio = audio
+            self.micDevice = micDevice
+        }
+
+        /// The mic for the screen: single spaces, without Wispr Flow's "(recommended)"; nil when unknown.
+        public var mic: String? {
+            let tidy = (micDevice ?? "").replacingOccurrences(of: "(recommended)", with: "")
+                .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return tidy.isEmpty ? nil : tidy
         }
 
         /// What was said: the edited text, else the formatted, else the raw recognition; nil when all are blank.
@@ -82,12 +94,12 @@ public enum WisprFlow {
             do {
                 let wav = try WAV.decode(d.audio)
                 stream.rate = wav.rate
-                return .measured(stream, samples: wav.samples, rate: wav.rate, text: d.text)
+                return .measured(stream, samples: wav.samples, rate: wav.rate, text: d.text, mic: d.mic)
             } catch {
                 stream.error = "audio: \(error)"
                 return Comparison.Row(
                     stream: stream, samples: [], rate: 0, reading: nil, spectrum: [], problem: stream.error,
-                    text: d.text)
+                    text: d.text, mic: d.mic)
             }
         }
         let newest = dictations.first.flatMap { date($0.timestamp) } ?? Date()

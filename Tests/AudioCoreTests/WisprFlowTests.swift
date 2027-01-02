@@ -59,6 +59,19 @@ private func talk(_ loud: Float, quiet: Float, seconds: Int) -> [Float] {
     #expect(WisprFlow.Dictation(timestamp: "", editedText: nil, formattedText: "", audio: audio).text == nil)
 }
 
+@Test func wisprMicIsTidiedAndBlankWhenUnknown() {
+    func mic(_ s: String?) -> String? { WisprFlow.Dictation(timestamp: "", audio: Data(), micDevice: s).mic }
+    #expect(mic("Built-in mic (recommended)") == "Built-in mic")
+    #expect(mic("Example  (USB)") == "Example (USB)")
+    #expect(mic("Auto-detect (Example Mac)") == "Auto-detect (Example Mac)")
+    #expect(mic("  ") == nil)
+    #expect(mic(nil) == nil)
+    let d = WisprFlow.Dictation(
+        timestamp: "", audio: pcm16(talk(0.3, quiet: 0.1, seconds: 1)), micDevice: "Example  (USB)")
+    let broken = WisprFlow.Dictation(timestamp: "", audio: Data(), micDevice: "Other")
+    #expect(WisprFlow.comparison([d, broken]).rows.map(\.mic) == ["Example (USB)", "Other"])
+}
+
 @Test func wisprNamesAreLocalTimeAndAppNeverText() throws {
     let pacific = try #require(TimeZone(identifier: "America/Los_Angeles"))
     let d = WisprFlow.Dictation(
@@ -174,6 +187,18 @@ private func stamp(_ minute: Int) -> String { String(format: "2026-11-30 16:%02d
     #expect(newest.formattedText == "formatted11")
     #expect(newest.asrText == "asr11")
     #expect(newest.audio == Data([11, 0, 255]))
+}
+
+@Test func wisprHistoryReadsTheMicWhenTheTableHasOne() throws {
+    let file = try HistoryFile()
+    try file.add(minute: 1, audio: "x'01'")
+    #expect(try WisprHistory.recent(in: file.url).map(\.micDevice) == [nil])  // an older table, without the column
+    try file.run("alter table History add column micDevice text")
+    try file.add(minute: 2, audio: "x'02'")
+    try file.run("update History set micDevice = 'Example  (USB)' where app = 'app2'")
+    let rows = try WisprHistory.recent(in: file.url)
+    #expect(rows.map(\.micDevice) == ["Example  (USB)", nil])
+    #expect(rows.map(\.audio) == [Data([2]), Data([1])])
 }
 
 @Test func wisprHistoryReadsAfterWisprFlowQuits() throws {

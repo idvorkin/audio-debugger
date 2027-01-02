@@ -97,6 +97,8 @@ enum Keys {
         case 53: key = .escape
         case 123: key = .left
         case 124: key = .right
+        case 125: key = .down
+        case 126: key = .up
         default:
             guard let c = event.charactersIgnoringModifiers else { return false }
             if c == "\r", event.isARepeat { return true }
